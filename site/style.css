@@ -427,7 +427,6 @@ html { overflow-x: clip; }
 .sus-chip:hover::before, .sus-chip:focus-visible::before { transform: scaleX(1); }
 .sus-chip:hover, .sus-chip:focus-visible { color: var(--sheet); }
 .sus-chip > * , .sus-chip { z-index: 0; }
-.sus-chip:hover { color: transparent; }
 .swap { background: var(--bad); color: #fff; padding: .12em .22em; border-radius: 2px; font-weight: 500; }
 .odd { background: color-mix(in srgb, var(--go) 60%, var(--sheet)); text-decoration-color: var(--warn); color: var(--on-pop); }
 .check.is-warn { background: var(--go); color: var(--on-pop); }

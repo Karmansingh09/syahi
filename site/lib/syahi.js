@@ -126,7 +126,7 @@ const isStop = (w) => NOT_NAME.has(w) || TITLES.has(w) || DEGREES.has(w) || PLAC
 
 const TITLE_RE = '\\(?(?:Mr|Mrs|Ms|Miss|Dr|Shri|Smt|Sri|Kumari|Km|Prof|Adv|Fr|Rev|Sr|Sister|Capt|Col|Maj|Gen|Lt|Justice|Sardar|Late|Begum)\\.?\\)?';
 // Labels after which a single unknown word is still accepted as a name.
-const STRONG_LABEL = "(?:(?:patient|customer|client|account|a\\/c|full|first|last|legal|emp|employee|staff|student|candidate|applicant|member|holder|insured|nominee|proposer|father|mother|husband|wife|spouse|guardian|parent|contact|doctor|tenant|landlord|owner|witness|beneficiary|payee)(?:'s)?\\s+name|name\\s+of\\s+(?:the\\s+)?[a-z ]{3,24}|account\\s+holder|name|pt|employee|witness|principal|claimant|joint\\s+holder|holder|proposer|s\\/w\\/d\\s+of|s\\/d\\/w\\s+of|teacher|student|driver|consignee|consignor|sender|receiver|recipient|life\\s+assured|insured|nominee|father|mother|husband|wife|spouse|guardian|emergency\\s+contact|attendant|witness|deponent|advocate|signed\\s+by|referred\\s+by|ref\\.?\\s*by|contact\\s+person|complainant|applicant|tenant|landlord|lessor|lessee|owner|proposer|beneficiary|payee|guarantor|borrower)";
+const STRONG_LABEL = "(?:(?:given|middle|patient|customer|client|account|a\\/c|full|first|last|legal|emp|employee|staff|student|candidate|applicant|member|holder|insured|nominee|proposer|father|mother|husband|wife|spouse|guardian|parent|contact|doctor|tenant|landlord|owner|witness|beneficiary|payee)(?:'s)?\\s+name|name\\s+of\\s+(?:the\\s+)?[a-z ]{3,24}|account\\s+holder|surname|name|pt|employee|witness|principal|claimant|joint\\s+holder|holder|proposer|s\\/w\\/d\\s+of|s\\/d\\/w\\s+of|teacher|student|driver|consignee|consignor|sender|receiver|recipient|life\\s+assured|insured|nominee|father|mother|husband|wife|spouse|guardian|emergency\\s+contact|attendant|witness|deponent|advocate|signed\\s+by|referred\\s+by|ref\\.?\\s*by|contact\\s+person|complainant|applicant|tenant|landlord|lessor|lessee|owner|proposer|beneficiary|payee|guarantor|borrower)";
 const WEAK_LABEL = '(?:patient|doctor|consultant|to|from|cc|attn|attention)';
 const LABEL_TAIL = '(?:[ \\t]*\\d{1,2})?(?:[ \\t]*\\([^)\\n]{0,30}\\))?';
 const NAMEISH = "(?:[a-z' ]{0,18}name|pt|life\\s+assured|nominee|father|mother|spouse|husband|wife|attendant|witness)";
@@ -143,7 +143,7 @@ const RX = {
   signoff: /(?:regards|sincerely|faithfully|thanking\s+you|thanks|truly|yours)[,.!]?[ \t]*\n+[ \t]*$/i,
   role: /(?<![A-Za-z])(?:witness|nurse|attendant|advocate|alias|deponent|accused|informant|named|called|sister|brother|bhai|friend|neighbour|neighbor|inspector|constable|driver|papa|mummy|husband|wife|son|daughter)[ \t]+$/i,
   one: /(?<![A-Za-z])one[ \t]+$/,
-  honorific: /^[ \t]+(?:ji|bhai|bhaiya|didi|sir|madam|uncle|aunty|saab|sahab)\b/i,
+  honorific: /^[ \t]+(?:ji|bhai|bhaiya|didi|uncle|aunty|saab|sahab)\b/i,
 };
 
 const DEVA_DIGITS = '०१२३४५६७८९';
@@ -154,6 +154,7 @@ const TOKEN_RE = new RegExp(`\\[\\s*(${TOKEN_WORDS})${TSEP}(\\d+)(?:${TSEP}([A-Z
 const MONEY_BEFORE = /(?:rs\.?|inr|₹|amount|amt|loan|salary|population|balance|worth|turnover|revenue|total|sum|price|cost|fee|premium)\W{0,3}$/i;
 
 /** The work behind find() and suspects(). */
+const THING = words('jayanti chaturthi puja pooja navami navratri yojana airport committee commission formula award awards sales classes effect international national rural mantri vidyut vitran nigam district allianz mcgraw kapital baat ki express ban scheme mission abhiyan festival mela stadium station employment guarantee act memorial foundation theorem law equation constant syndrome disease test scale method index prize medal trophy cup league express mail times chronicle institute mandal sabha samiti sangh parishad board corporation enterprises traders agencies motors electricals electronics');
 const cache = new Map(); // the page asks several questions about the same text
 
 function scan(text, opts = {}) {
@@ -199,7 +200,7 @@ function scan(text, opts = {}) {
 
   // ── Aadhaar: the word "Aadhaar" in front wins; otherwise the check digit decides
   each(/(?:aadhaar|aadhar|adhaar|adhar|uidai|uid|आधार)(?:\s*(?:card|no|number|num|संख्या|नंबर))?\.?\s*[:#\-–]?\s*((?:\d[\s-]{0,2}){11}\d)(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'aadhaar', 12, verhoeff(digitsOf(m[1])) ? 'follows the word "Aadhaar", check digit is correct' : 'follows the word "Aadhaar" (check digit does not match: possibly a typing mistake)'));
-  each(/(?<![\dXx*])(?:[Xx*]{4}[\s-]?){2}\d{4}(?!\d)/g, (m, i) => add(i, i + m[0].length, 'aadhaar', 9, 'masked Aadhaar: the last four digits still show'));
+  each(/(?<![\dXx*])(?:[Xx*]{4}[\s-]?){2}\d{4}(?!\d)/g, (m, i) => add(i, i + m[0].length, 'aadhaar', 13, 'masked Aadhaar: the last four digits still show'));
   each(/(?:\bvid|virtual\s+id)\s*[:#\-–]?\s*((?:\d[\s-]?){15}\d)(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'aadhaar', 12, 'Aadhaar virtual ID'));
   each(/(?<![\d-]|\d[ ])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\d-]|[ ]\d)/g, (m, i) => {
     if (!verhoeff(digitsOf(m[0]))) return;
@@ -235,7 +236,12 @@ function scan(text, opts = {}) {
   each(/\bifsc(?:\s*code)?\.?\s*[:#\-–]?\s*([A-Za-z]{4}0[A-Za-z0-9]{6})(?![A-Za-z0-9])/gi, (m) => add(at(m, 1), at(m, 1) + 11, 'ifsc', 9, 'follows the word "IFSC"'));
   each(/(?<![A-Za-z])(?:a\/c|acct?|account)\.?(?:\s*(?:no|number|num)\b\.?)?\s*[:#\-–]?\s*([Xx*\d][Xx*\d -]{2,22}\d)(?!\d)/gi, (m) => { if (digitsOf(m[1]).length >= 4) add(at(m, 1), at(m, 1) + m[1].length, 'account', 9, 'follows the word "account"'); });
 
-  each(/(?<![\d-]|\d[ ])\d{4}([ -])\d{4}\1\d{4}(?:\1\d{4})?(?![\d-]|[ ]\d)/g, (m, i) => add(i, i + m[0].length, 'idnum', 3, 'grouped digits, like a card or an ID'));
+  each(/(?<![\d-]|\d[ ])\d{4}([ -])\d{4}\1\d{4}(?:\1\d{4})?(?![\d-]|[ ]\d)/g, (m, i) => {
+    const groups = m[0].split(/[ -]/).map(Number);
+    if (MONEY_BEFORE.test(norm.slice(Math.max(0, i - 16), i))) return;
+    if (groups.every((g) => g >= 1900 && g <= 2100) || groups.every((g) => g % 100 === 0 && g <= 2400)) return;
+    add(i, i + m[0].length, 'idnum', 3, 'grouped digits, like a card or an ID');
+  });
 
   // ── anything else that is a long run of digits, unless it is money or a count
   each(/(?<![\d.,])\d{9,}(?![\d.,]\d)/g, (m, i) => {
@@ -257,23 +263,23 @@ function scan(text, opts = {}) {
     }
     add(start, end, 'address', 12, 'follows the word "address"');
   };
-  const ADDR_LABEL = '(?:(?:residential|permanent|present|postal|home|office|correspondence|communication|current|mailing)\\s+)?(?:address|addr|residence|पता)';
+  const ADDR_LABEL = '(?:(?:residential|permanent|present|postal|home|office|correspondence|communication|current|mailing|supply|billing|shipping|delivery|property|service|site)\\s+)?(?:address|addr|residence|पता)';
   each(new RegExp(`(?:^|\\n)[ \\t]*${ADDR_LABEL}[ \\t]*(?:[:\\-–]|\\t| {2,})[ \\t]*([^\\n]{6,200})`, 'gi'), (m) => addressTo(at(m, 1), at(m, 1) + m[1].trimEnd().length));
   each(new RegExp(`(?:^|\\n)[ \\t]*${ADDR_LABEL}[ \\t]*[:\\-–]?[ \\t]*\\n[ \\t]*([^\\n]{6,120})`, 'gi'), (m) => addressTo(at(m, 1), at(m, 1) + m[1].trimEnd().length));
   each(/(?<![A-Za-z])(?:residing\s+at|resident\s+of|r\/o|lives\s+at|living\s+at|staying\s+at|stays\s+at|situated\s+at|located\s+at)\s*[:\-–]?\s*([^\n]{6,160})/gi, (m) => {
     const pin = m[1].match(/[1-9]\d{2}\s?\d{3}(?!\d)/);
-    const stop = m[1].search(/[.;](?:\s+[A-Z]|\s*$)/);
-    const len = pin ? pin.index + pin[0].length : stop > 0 ? stop : m[1].trimEnd().length;
+    const stop = m[1].search(/[.;](?:\s+[A-Z]|\s*$)|,\s+(?:I|having|who|whose|do\s+hereby|hereby)\b/);
+    const len = stop > 0 && (!pin || stop < pin.index) ? stop : pin ? pin.index + pin[0].length : m[1].trimEnd().length;
     add(at(m, 1), at(m, 1) + len, 'address', 12, 'follows "residing at" or similar');
   });
-  each(/(?<![A-Za-z])((?:Flat|Apt|Apartment|H\.?[ ]?No\.?|House[ ]No\.?|Plot|Door[ ]No\.?|Shop|Room|Qtr|Quarter|#)[ ]?(?:No\.?[ ]?)?[\w\-\/]+,?[ ][^\n]{4,140}?[1-9]\d{2}[ ]?\d{3})(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'address', 11, 'starts like an address and ends in a PIN code'));
+  each(/(?<![A-Za-z])((?:Flat|FLAT|Apt|Apartment|H\.?[ ]?No\.?|H\.?[ ]?NO\.?|House[ ]No\.?|HOUSE[ ]NO\.?|Plot|PLOT|Door[ ]No\.?|Shop|SHOP|Room|Qtr|Quarter|Villa|#)[ ]?(?:No\.?[ ]?|NO\.?[ ]?)?[\w\-\/]*\d[\w\-\/]*,?[ ](?:(?!\.[ ][A-Z])[^\n]){4,140}?[1-9]\d{2}[ ]?\d{3})(?!\d|[ ][a-z])/g, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'address', 11, 'starts like an address and ends in a PIN code'));
   each(/(?:pin\s*code|pincode|pin|postal\s+code|पिन(?:\s*कोड)?)\s*[:\-–]?\s*([1-9]\d{2}\s?\d{3})(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'pin', 7, 'follows the word "PIN"'));
   each(/(?<![\p{L}])[\p{L}]{3,40}\s*[-–,]\s*([1-9]\d{5})(?![\d.,]\d|\d)/gu, (m) => add(at(m, 1), at(m, 1) + 6, 'pin', 5, 'six digits after a place name'));
   each(/(?<![A-Za-z])([A-Z][a-z]{2,})[ \t]+([1-9]\d{2}[ ]?\d{3})(?=\s*(?:[.,;)\n]|$))/g, (m) => { const w = m[1].toLowerCase(); if (PLACES.has(w) || !(NOT_NAME.has(w) || COMMON.has(w))) add(at(m, 2), at(m, 2) + m[2].length, 'pin', 5, 'six digits after a place name'); });
   each(/(?<![\u0900-\u097F])[\u0900-\u097F]{3,40}\s*[-–,]?\s*([1-9]\d{5})(?!\d)/g, (m) => add(at(m, 1), at(m, 1) + 6, 'pin', 5, 'six digits after a place name'));
 
   // ── dates of birth
-  each(new RegExp(`(?:d\\.?\\s?o\\.?\\s?b\\.?|date\\s+of\\s+birth|born(?:\\s+on)?|birth\\s*date|birthday|जन्म\\s*(?:तिथि|तारीख|दिनांक)?|(?<![A-Za-z])b\\.)(?:\\s*\\([^)\\n]{0,28}\\))?\\s*[:\\-–]?\\s*(${DATE})(?!\\d)`, 'gi'), (m) => add(at(m, 1), at(m, 1) + m[1].length, 'dob', 9, 'follows "date of birth"'));
+  each(new RegExp(`(?:d\\.?\\s?o\\.?\\s?b\\.?|date\\s+of\\s+birth|born(?:\\s+on)?|birth\\s*date|birthday|जन्म\\s*(?:तिथि|तारीख|दिनांक)?|(?<![A-Za-z])b\\.)(?:\\s*\\([^)\\n]{0,28}\\))?(?:[ ]+[a-z][a-z ]{0,28}(?=:))?\\s*[:\\-–]?\\s*(${DATE})(?!\\d)`, 'gi'), (m) => add(at(m, 1), at(m, 1) + m[1].length, 'dob', 9, 'follows "date of birth"'));
 
   // ── names
   // Every run of capitalised words is weighed: is there a label, a title or a
@@ -328,14 +334,15 @@ function scan(text, opts = {}) {
     else if (RX.signoff.test(pre) && !norm.slice(e, (norm.indexOf('\n', e) + 1 || norm.length + 1) - 1).trim()) note = 'signs the letter';
     else if (titled) note = 'follows a title such as Mr or Dr';
     else if (RX.role.test(pre) || RX.one.test(pre)) note = 'follows a word such as "witness" or "nurse"';
-    else if (RX.honorific.test(norm.slice(e, e + 10))) note = 'followed by "ji", "bhai" or similar';
+    else if (RX.honorific.test(norm.slice(e, e + 10)) && /[a-z,][ \t]+$/.test(pre) && !run.some((t) => isStop(t.w))) note = 'followed by "ji", "bhai" or similar';
     if (note) { takeRun(run, 0, run.length - 1, 10, note, 2); continue; }
     if (dict >= 0) {
       // A known first name starts the name. A known surname pulls in the words before it.
       // One listed name makes the whole run a name ("Thoibi Devi Ngangom"), unless what follows
       // is plainly a thing ("Asha workers").
+      if (run.some((t) => THING.has(t.w))) { pending.push(run); continue; }
       const after = norm.slice(e, e + 12).match(/^[ \t]+([a-z]+)/);
-      if (run.length === 1 && after && /^(?:workers?|sweets|stores?|canteen|scheme|yojana|bank|road|nagar|path|chowk|market|hospital|school|college|trust|group|brand|company|sons)$/.test(after[1])) { pending.push(run); continue; }
+      if (run.length === 1 && after && /^(?:workers?|sweets|stores?|canteen|scheme|yojana|bank|road|nagar|path|chowk|market|hospital|school|college|trust|group|brand|company|sons|branch|district|village|town|city|committee|award|effect|formula)$/.test(after[1])) { pending.push(run); continue; }
       takeRun(run, 0, run.length - 1, 6, 'a common Indian name');
       continue;
     }
@@ -365,17 +372,26 @@ function scan(text, opts = {}) {
       } else pos += ws[k].length + 1;
     }
   });
-  each(/(?<![A-Za-z])(?:mera naam|mera nam|ka naam|my name is|name is|naam)[ \t]+([a-z]{3,}(?:[ ][a-z]{3,})?)/gi, (m) => {
-    if (m[1] !== m[1].toLowerCase()) return;
-    const ws = m[1].split(' ').filter((w, k) => !(k === 1 && /^(?:hai|hain|tha|thi|and|aur|from|is|hoon|hu|h)$/.test(w)));
-    if (isStop(ws[0]) || /^(?:hai|kya|not|the)$/.test(ws[0])) return;
+  // Lower-case name after "mera naam" / "my name is". Ordinary words follow these phrases too
+  // ("my name is recorded as", "ka naam galat likha hai"), so the word must be a listed name
+  // or the sentence must close straight after it.
+  each(/(?<![A-Za-z])(mera naam|mera nam|my name is|ka naam|naam)[ \t]+([a-z]{3,}(?:[ ][a-z]{3,})?)(?=([ \t]+(?:hai|hain|h|hoon|hu)\b|[ \t]*(?:[.,;!?\n]|$))?)/gi, (m) => {
+    if (m[2] !== m[2].toLowerCase()) return;
+    const NOT = /^(?:hai|hain|kya|not|the|galat|sahi|likha|likho|change|wrong|right|recorded|misspelt|misspelled|given|written|spelt|spelled|missing|same|different|nahi|nahin|bhi|toh|kuch|mat|aur|and|from|is|was|has|on|in|as|tha|thi)$/;
+    const ws = m[2].split(' ');
+    while (ws.length && NOT.test(ws[ws.length - 1])) ws.pop();
+    if (!ws.length || ws.some((w) => NOT.test(w) || isStop(w))) return;
+    const listed = ws.some((w) => isName(w));
+    const own = /^(?:mera|my)/i.test(m[1]);
+    const closes = m[3] !== undefined || ws.length < m[2].split(' ').length;
+    if (!(listed || (closes && (own || ws.length === 2)))) return;
     const value = ws.join(' ');
     names.push(value);
-    add(at(m, 1), at(m, 1) + value.length, 'person', 9, 'follows "naam" or "name is"');
+    add(at(m, 2), at(m, 2) + value.length, 'person', 9, 'follows "naam" or "name is"');
   });
   // Hindi: a name follows नाम, श्री and the like.
   const HW = '[\\u0900-\\u0963\\u0970-\\u097F]+';
-  each(new RegExp(`(?:(?<![\\u0900-\\u097F])(?:नाम|श्रीमती|श्रीमान|श्री|सुश्री|कुमारी|सरदार|डॉक्टर|डॉ\\.?|डा\\.?|पुत्र|पुत्री|पत्नी|पिता|माता|पति)(?![\\u0900-\\u097F])[ \\t]*[:\\-–]?[ \\t]*)+(${HW}(?:[ \\t]${HW}){0,2})`, 'g'), (m) => {
+  each(new RegExp(`(?:(?<![\\u0900-\\u097F])(?:नाम|श्रीमती|श्रीमान|श्री|स्व\\.?|सुश्री|कुमारी|सरदार|डॉक्टर|डॉ\\.?|डा\\.?|पुत्र|पुत्री|पत्नी|पिता|माता|पति)(?![\\u0900-\\u097F])[ \\t]*[:\\-–]?[ \\t]*)+(${HW}(?:[ \\t]${HW}){0,2})`, 'g'), (m) => {
     let ws = m[1].split(/[ \t]/);
     const halt = ws.findIndex((w) => /^(?:का|की|के|नाम|है|हैं|और|से|को|ने|में|पर|जी|बैंक|अस्पताल|थे|थी|था|कल|आज)$/.test(w));
     if (halt >= 0) ws = ws.slice(0, halt);
@@ -587,7 +603,7 @@ const numbersIn = (text) => {
 
 const AFTER_NEUTRAL = /^(?:\s?%|\s?(?:percent|per\s?cent|hours?|hrs?|days?|weeks?|months?|years?|yrs?|minutes?|mins?|seconds?|times?|glass(?:es)?|cups?|litres?|liters?|steps?|servings?|tablets?|doses?)\b|(?:st|nd|rd|th|s)\b|\)(?:\s|$)|\*{1,2}[.)])/i;
 const BEFORE_NEUTRAL = /(?:\b(?:step|type|section|sec|article|clause|rule|point|option|part|page|para|paragraph|chapter|grade|stage|phase|level|covid|top|above|below|than|least|most|up\s+to|under|over|within|every|after|about|around|approximately|roughly|nearly)[\s\-.:]*|[-•*]\s*|\*\*)$/i;
-const STATED = /(?:\b(?:is|was|are|were|of|at|shows?|showed|reads?|measured|came\s+(?:back\s+)?(?:at|as)|level|value|result)|[:=(])\s*$/i;
+const STATED = /(?:\b(?:is|was|are|were|of|at|shows?|showed|reads?|measured|came\s+(?:back\s+)?(?:at|as)|level|value|result|be|comes?\s+to|came\s+to|used|costing|costs?)|[:=(|])\s*$/i;
 
 /** Numbers in `answer` that do not appear anywhere in `paper` and are not plainly advice or counting. */
 export function unsupportedNumbers(answer, paper) {

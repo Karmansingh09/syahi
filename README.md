@@ -12,7 +12,7 @@ People paste lab reports, bank letters and agreements into AI chatbots, with the
 1. Open the [live site](https://karmansingh09.github.io/syahi/). A sample blood report is loaded with 10 details inked out. Or drop your own PDF, Word (.docx) or text file on the page; it is read on your device.
 2. Left sheet: your paper, each detail highlighted. Right sheet: the copy for the AI, with `[PERSON_1]`, `[PHONE_1]`, `[AADHAAR_1]` in their place.
 3. If Syahi is unsure about a word or a code, it lists it under the sheets. Tap it to black it out.
-4. Step 2: press **Copy question + safe copy** and paste it into any AI assistant.
+4. Step 2: press **Copy question + inked copy** and paste it into any AI assistant.
 5. Step 3: paste the AI's answer, or press **Sample answer**. On the right you read it with the real names back.
 6. Press **Sample with a mistake**: two results the AI invented and two it swapped are marked.
 
@@ -32,7 +32,7 @@ Four colour themes (paper, night ink, blue ink, green ledger):
 | One person stays one person | The same person always gets the same placeholder. Another spelling becomes `[PERSON_1_B]`, so the original can be rebuilt exactly. A relative who shares a surname gets a different number. |
 | Indian IDs | Aadhaar (Verhoeff check digit, or any number after the word "Aadhaar"), masked Aadhaar, VID, PAN, GSTIN (check character), voter ID, vehicle numbers by state code, passport and driving licence layouts, and anything after labels such as UHID, MRN, Emp ID, Policy No, PF No. |
 | Contact, money, place | Mobile numbers in many spellings, landlines, numbers with a country code, email, UPI IDs, bank accounts, cards (Luhn), IFSC, addresses with or without the word "address" and across several lines, PIN codes, dates of birth in several formats. Hindi digits are read too. |
-| It never says "safe" | Syahi cannot see what it missed. It lists capitalised words and codes it did not hide and lets you black them out with one tap. |
+| It never stamps a paper "safe" | Syahi cannot see what it missed. It lists capitalised words and codes it did not hide and lets you black them out with one tap. |
 | Opens documents | PDF (a bundled copy of Mozilla's pdf.js, run inside the page), Word .docx (a small unzip written for this project) and text files. |
 | Putting it back | Placeholders in the answer are replaced with the real values, even when the AI writes `[Person 1]`, `PERSON_1`, `[PERSON\_1]` or "Person 1's". Placeholders the AI changed beyond recognition or invented are reported. |
 | Checks the answer's numbers | A number given as a reading or an amount ("ALT is 62", "Rs 31,000") that is nowhere in your paper is marked. A number that is in your paper but beside the wrong label ("HDL is 160" when 160 is on the LDL line) is marked in red. |
@@ -52,11 +52,11 @@ The page's content security policy is `default-src 'none'` with no `connect-src`
 
 ```sh
 git clone https://github.com/Karmansingh09/syahi && cd syahi
-npm test        # 73 tests, nothing to install
+npm test        # 94 tests, nothing to install
 npm run serve   # http://localhost:4176
 ```
 
-`test/hard.test.js` holds difficult texts from two outside reviews that were asked to break the detector: Hinglish, chat messages, names in capitals and in lower case, tables, forms with the value on the next line, Hindi. Most failed at first; they pass now.
+`test/hard.test.js` holds difficult texts from three outside reviews that were asked to break the detector: Hinglish, chat messages, names in capitals and in lower case, tables, forms with the value on the next line, Hindi. Most failed at first; they pass now.
 
 ### Measured, not promised
 
@@ -66,13 +66,16 @@ The second review wrote 42 new documents with 290 personal details in them (disc
 | --- | --- | --- | --- |
 | As reviewed | 63% | 21% | 16% |
 | After fixing what it found | 72% | 22% | 7% |
+| Third review: 42 more new documents, 389 details, never seen before | 76% | 16% | 8% |
 
-The second row is on the same documents the fixes were made from, so on papers nobody has tested the real figure will sit between the two rows. Of 188 phrases that should stay readable, 1 was hidden. The first review scored the project 5 out of 10 and the second 6.
+The second row is on the same documents the fixes were made from, so it flatters. The third row is the honest one: a different reviewer, new documents, measured before any fixing. Hindi text was the worst group there (34% missed).
+
+Over-hiding: the third review found 18 of 409 phrases that should stay readable were hidden, plus ordinary words such as "Haan ji" and "Gandhi Jayanti". Those cases are fixed and kept as tests (12 of 409 remain). The three reviews scored the project 5, 6 and 6.5 out of 10.
 
 ## Real and stand-in
 
 - **Real:** reading PDF and Word files, detection, check-digit maths, inking out, putting back, the "not sure" list, both number checks and the password lock. All in the browser, all covered by tests.
-- **Stand-in:** the sample papers are about invented people, and the sample answers were written by hand, one of them with mistakes put in on purpose. Syahi does not call an AI; you carry the safe copy to the assistant of your choice.
+- **Stand-in:** the sample papers are about invented people, and the sample answers were written by hand, one of them with mistakes put in on purpose. Syahi does not call an AI; you carry the inked copy to the assistant of your choice.
 
 ## What it cannot do
 

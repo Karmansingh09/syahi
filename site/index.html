@@ -81,7 +81,7 @@
         </div>
         <div class="sheet-wrap">
           <p class="sheet-title">What the AI will see</p>
-          <div class="sheet sheet-safe" id="safe" tabindex="0" aria-label="The safe copy, with personal details blacked out"></div>
+          <div class="sheet sheet-safe" id="safe" tabindex="0" aria-label="The inked copy, with personal details blacked out"></div>
           <span class="stamp" id="stamp-safe" aria-hidden="true" hidden></span>
           <p class="sheet-foot" id="safe-note">Read it before you send it.</p>
         </div>
@@ -108,11 +108,11 @@
     </section>
 
     <section class="step" aria-labelledby="s2">
-      <div class="step-head"><span class="num" aria-hidden="true">2</span><h2 id="s2">Send the safe copy to any AI</h2></div>
+      <div class="step-head"><span class="num" aria-hidden="true">2</span><h2 id="s2">Send the inked copy to any AI</h2></div>
       <label class="field" for="ask">Your question</label>
       <input type="text" id="ask" autocomplete="off">
       <p class="row">
-        <button type="button" class="btn btn-go" id="copy">Copy question + safe copy</button>
+        <button type="button" class="btn btn-go" id="copy">Copy question + inked copy</button>
         <button type="button" class="btn" id="save">Download as .txt</button>
       </p>
       <p class="say" id="copy-status" role="status"></p>
@@ -164,7 +164,7 @@
       <ul class="facts cards">
         <li><b>It uses the real check digits.</b> A number written like an Aadhaar is called one only if its last digit passes the Verhoeff check. Cards are checked with Luhn and GST numbers with their own check character. A number after the word "Aadhaar" is hidden either way, in case of a typing mistake.</li>
         <li><b>It is built for Indian papers.</b> PAN, IFSC, UPI IDs, vehicle and passport numbers, hospital and policy IDs, PIN codes and addresses. Names are found by labels ("Patient Name", "S/o", "Shri", "नाम") and by a list of about 1,000 common Indian names.</li>
-        <li><b>It never says "safe".</b> Syahi cannot see what it missed. So it lists the words and codes it was unsure about and lets you black them out with one tap.</li>
+        <li><b>It never stamps a paper "safe".</b> Syahi cannot see what it missed. So it lists the words and codes it was unsure about and lets you black them out with one tap.</li>
         <li><b>One person stays one person.</b> The same name always becomes the same placeholder, so the AI can still follow who did what.</li>
         <li><b>It checks the answer's numbers.</b> A number that is not in your paper is marked. So is a number that is in your paper but beside the wrong test name, the kind of mix-up that is easy to miss.</li>
         <li><b>The key never leaves.</b> The list of real values lives in this tab's memory. There is no server, no account and no storage. Close the tab and it is gone, unless you save it as a file locked with your password.</li>
@@ -173,15 +173,15 @@
       <h3>Real and stand-in in this demo</h3>
       <ul class="facts pair">
         <li><b>Real:</b> reading PDF and Word files, the detection, the check-digit maths, the blacking out and the putting back, the check of the answer's numbers and the password lock, all running in your browser, covered by automated tests.</li>
-        <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us, one of them with a mistake put in on purpose. Syahi does not call any AI itself; you carry the safe copy to the AI of your choice.</li>
+        <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us, one of them with a mistake put in on purpose. Syahi does not call any AI itself; you carry the inked copy to the AI of your choice.</li>
       </ul>
     </section>
 
     <section id="limits" class="prose" aria-labelledby="limits-h">
       <h2 id="limits-h">What it cannot do</h2>
       <ul class="facts">
-        <li><b>It will miss some names.</b> A name with no label that is not on its list of common names is not hidden, though it often shows up in the "not sure" list. On 42 test documents from an outside review, 72% of personal details were hidden, 22% were listed as "not sure" and 7% were missed. Hindi text is covered only after labels such as नाम and श्री. You must read the copy yourself.</li>
-        <li><b>What is left can still point to you.</b> A rare illness, an employer or an exact date can identify a person even without a name. Read the safe copy with that in mind.</li>
+        <li><b>It will miss some names.</b> A name with no label that is not on its list of common names is not hidden, though it often shows up in the "not sure" list. On 42 documents written by an outside reviewer that Syahi had never been tested on, 76% of personal details were hidden, 16% were listed as "not sure" and 8% were missed. Hindi text is covered only after labels such as नाम and श्री. You must read the copy yourself.</li>
+        <li><b>What is left can still point to you.</b> A rare illness, an employer or an exact date can identify a person even without a name. Read the inked copy with that in mind.</li>
         <li><b>It reads text, not pictures.</b> It opens PDF, Word (.docx) and text files. A scanned PDF or a photo has no text in it, so Syahi cannot read it.</li>
         <li><b>It does not make advice correct.</b> An AI can still be wrong about your report. Ask a doctor, a lawyer or your bank before you act.</li>
         <li><b>The number check is narrow.</b> It looks at numbers only. The mix-up check works on papers laid out as a table, one result per line. It can miss a mix-up in ordinary sentences or when the AI uses a short form ("Hb" for "Haemoglobin"), and it cannot tell whether advice is right.</li>

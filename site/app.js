@@ -100,7 +100,13 @@ function draw() {
   const unsure = suspects(text, opts()).filter((u) => !state.fine.has(u.value));
   if (state.fresh && text.trim()) { const sheet = $('#source'); sheet.classList.remove('is-scan'); void sheet.offsetWidth; sheet.classList.add('is-scan'); }
   const n = result.keys.length;
-  stamp($('#stamp-safe'), !text.trim() ? null : left ? ['Details showing', 'bad'] : unsure.length ? [`Check ${unsure.length} more`, 'warn'] : n ? [`${n} inked`, 'ok'] : ['Nothing found', 'warn'], state.fresh);
+  // Where the detector is weakest, or after the list was waved away, the stamp stays amber.
+  const letters = text.replace(/[^A-Za-z]/g, '');
+  const hindi = /[\u0900-\u097F]{2}/.test(text);
+  const lower = letters.length > 80 && text.replace(/[^A-Z]/g, '').length / letters.length < 0.02;
+  const waved = [...state.fine].filter((v) => text.includes(v)).length;
+  const weak = hindi || lower || waved > 0;
+  stamp($('#stamp-safe'), !text.trim() ? null : left ? ['Details showing', 'bad'] : unsure.length ? [`Check ${unsure.length} more`, 'warn'] : weak ? ['Read it yourself', 'warn'] : n ? [`${n} inked`, 'ok'] : ['Nothing found', 'warn'], state.fresh);
   bump($('#n-hidden'), n);
   bump($('#n-check'), unsure.length + left);
   $('#n-check').className = left ? 'bad' : unsure.length ? 'warn' : 'zero';
@@ -109,6 +115,9 @@ function draw() {
   note.classList.toggle('is-bad', left > 0);
   note.textContent = !text.trim() ? 'Nothing to send yet.'
     : left ? `${left} personal detail${left === 1 ? ' is' : 's are'} still readable, because you chose to show ${left === 1 ? 'it' : 'them'}.`
+      : hindi ? 'Hindi names are found only after labels such as नाम or श्री. Read this copy line by line before you send it.'
+      : lower ? 'This text is mostly lower case, where names are hard to spot. Read this copy line by line before you send it.'
+      : waved ? `You left ${waved} unchecked word${waved === 1 ? '' : 's'} readable. Read this copy before you send it.`
       : n ? `Syahi inked ${n} detail${n === 1 ? '' : 's'}. It cannot see what it missed, so read this copy before you send it.` : 'Syahi found nothing personal here. It can miss things: read this copy yourself before you send it.';
   const sus = $('#sus');
   sus.hidden = !unsure.length;
@@ -344,7 +353,7 @@ function init() {
   float.addEventListener('click', () => { hideWord(float.dataset.word || ''); float.hidden = true; document.getSelection()?.removeAllRanges(); });
 
   $('#copy').addEventListener('click', () => copyText(message(state.result.safe, $('#ask').value), $('#copy-status'), 'Copied. Paste it into your AI, then bring its answer to step 3.'));
-  $('#save').addEventListener('click', () => saveText(message(state.result.safe, $('#ask').value), 'safe-copy.txt'));
+  $('#save').addEventListener('click', () => saveText(message(state.result.safe, $('#ask').value), 'inked-copy.txt'));
 
   $('#answer').addEventListener('input', drawAnswer);
   $('#sample-answer').addEventListener('click', () => {
@@ -435,7 +444,7 @@ function init() {
     const box = b.getBoundingClientRect();
     root.style.setProperty('--tx', `${box.left + box.width / 2}px`);
     root.style.setProperty('--ty', `${box.top + box.height / 2}px`);
-    if (MOTION && document.startViewTransition) document.startViewTransition(set); else set();
+    if (MOTION && document.startViewTransition) { const vt = document.startViewTransition(set); vt.ready.catch(() => {}); vt.finished.catch(() => {}); } else set();
   });
 
   $('#shout').replaceChildren(...Array.from({ length: 12 }, (_, k) => el('span', { class: k % 3 === 1 ? 'is-line' : k % 3 === 2 ? 'is-pop' : '', text: ['Ink out', 'Ask', 'Ink back'][k % 3] })));

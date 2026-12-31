@@ -129,3 +129,27 @@ test('second review: a long statement is handled quickly', () => {
   mask(rows);
   assert.ok(Date.now() - began < 3000, `${Date.now() - began} ms`);
 });
+
+// Cases from a third outside review: ordinary words must stay readable.
+const THIRD_KEEP = [
+  'That my name is recorded as shown on the card.', 'The name is misspelt on the card.', 'bete ka naam galat likha hai',
+  'company ka naam change ho gaya', 'Haan ji, kal aa jaunga', 'Noted sir.', 'Sure madam', 'Maternal uncle will come',
+  'The flat tyre cost me 150000 in repairs', 'my room has 2 beds and costs 120000', 'We closed on Gandhi Jayanti and Durga Puja.',
+  'Pradhan Mantri Awas Yojana', 'Indira Gandhi International Airport', 'Rs 1200 3400 5600 are the three instalments',
+  'Slots 0900 1100 1300 1500',
+];
+for (const text of THIRD_KEEP) test(`third review keeps: ${text.slice(0, 40)}`, () => assert.equal(mask(text).safe, text));
+
+const THIRD = [
+  ['Given Name   Vikheto\nSurname   Zhimomi', ['Vikheto', 'Zhimomi']],
+  ['Date of Birth as per school record: 09-06-1996', ['09-06-1996']],
+  ['Supply address: 117/H-2/44, Pandu Nagar, Kanpur', ['Pandu Nagar']],
+  ['Husband    XXXX XXXX 3318', ['3318']],
+  ['mera naam tenzin wangchuk hai', ['tenzin', 'wangchuk']],
+  ['Shop 22, Lajpat Market, New Delhi 110024', ['Lajpat']],
+];
+for (const [text, hidden] of THIRD) test(`third review hides: ${text.slice(0, 40).replace(/\n/g, ' ')}`, () => {
+  const { safe, keys } = mask(text);
+  for (const h of hidden) assert.ok(!safe.includes(h), `"${h}" is still readable in: ${safe}`);
+  assert.equal(restore(safe, keys).text, text);
+});
