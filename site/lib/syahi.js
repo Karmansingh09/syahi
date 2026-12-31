@@ -113,7 +113,7 @@ stable critical available unavailable pending unknown confidential urgent import
 manager officer director principal secretary president chairman chairperson registrar inspector constable superintendent commissioner collector magistrate judge clerk cashier accountant engineer professor teacher pathologist physician surgeon radiologist cardiologist dentist pharmacist technician receptionist supervisor executive assistant associate senior junior head chief general deputy additional authorised authorized signatory
 agreement clause deed rent rental lease licence deposit security notice period party parties first second third schedule annexure whereas terms conditions payment receipt statement transaction debit credit balance transfer neft imps rtgs atm cheque loan emi interest salary basic allowance deduction gross net tax tds form application complaint request letter certificate memo order case fir act rule law
 thanking respected hello hi hey namaste dear greetings welcome sorry okay ok hai nahi kya mera meri mere naam aap hum main ji bhai bhaiya didi papa mummy uncle aunty beta
-lab report reports page copy original duplicate office use signature sign stamp seal date time place tel ph mob website version final draft annexure enclosure enclosed ref reference dept unit ward room opd ipd icu ot`);
+otp sms lab report reports page copy original duplicate office use signature sign stamp seal date time place tel ph mob website version final draft annexure enclosure enclosed ref reference dept unit ward room opd ipd icu ot`);
 
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
