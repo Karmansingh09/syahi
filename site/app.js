@@ -351,6 +351,35 @@ function init() {
     for (const n of document.querySelectorAll('.step, .prose')) seen.observe(n);
   }
 
+  // Colour themes. The new colours spread from the button like ink in water.
+  const root = document.documentElement;
+  const swatches = [...document.querySelectorAll('.sw')];
+  for (const b of swatches) b.addEventListener('click', () => {
+    const set = () => { root.dataset.theme = b.dataset.theme; for (const o of swatches) o.setAttribute('aria-pressed', String(o === b)); };
+    const box = b.getBoundingClientRect();
+    root.style.setProperty('--tx', `${box.left + box.width / 2}px`);
+    root.style.setProperty('--ty', `${box.top + box.height / 2}px`);
+    if (MOTION && document.startViewTransition) document.startViewTransition(set); else set();
+  });
+
+  $('#shout').replaceChildren(...Array.from({ length: 12 }, (_, k) => el('span', { class: k % 3 === 1 ? 'is-line' : k % 3 === 2 ? 'is-pop' : '', text: ['Ink out', 'Ask', 'Ink back'][k % 3] })));
+
+  // The light follows the pointer, and the papers in the headline tilt towards it.
+  if (MOTION) {
+    let queued = false;
+    addEventListener('pointermove', (e) => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        root.style.setProperty('--mx', `${e.clientX}px`);
+        root.style.setProperty('--my', `${e.clientY}px`);
+        root.style.setProperty('--ry', `${((e.clientX / innerWidth) - 0.5) * 14}deg`);
+        root.style.setProperty('--rx', `${(0.5 - (e.clientY / innerHeight)) * 10}deg`);
+      });
+    }, { passive: true });
+  }
+
   load(SAMPLES[0].text, SAMPLES[0]);
 }
 

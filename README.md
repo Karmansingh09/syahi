@@ -16,6 +16,10 @@ People paste lab reports, bank letters and agreements into AI chatbots, with the
 
 Try the other samples, switch a group off, or black out any word yourself.
 
+Four colour themes (paper, night ink, blue ink, green ledger):
+
+![Night ink theme](docs/night.png)
+
 ![Two sheets](docs/desk.png)
 ![A made-up result is caught](docs/caught.png)
 

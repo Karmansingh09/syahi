@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,19 +11,48 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="glow" aria-hidden="true"></div>
   <header class="top">
     <p class="brand"><span class="blot" aria-hidden="true"></span><span lang="hi">स्याही</span> <b>Syahi</b></p>
     <nav aria-label="Sections"><a href="#how">How it works</a><a href="#limits">Limits</a><a href="https://github.com/Karmansingh09/syahi">Code</a></nav>
+    <div class="themes" role="group" aria-label="Colour theme">
+      <button type="button" class="sw" data-theme="paper" aria-pressed="true" title="Paper"><span class="sr">Paper theme</span></button>
+      <button type="button" class="sw" data-theme="night" aria-pressed="false" title="Night ink"><span class="sr">Night ink theme</span></button>
+      <button type="button" class="sw" data-theme="indigo" aria-pressed="false" title="Blue ink"><span class="sr">Blue ink theme</span></button>
+      <button type="button" class="sw" data-theme="ledger" aria-pressed="false" title="Green ledger"><span class="sr">Green ledger theme</span></button>
+    </div>
   </header>
 
   <main>
     <section class="hero" aria-labelledby="h1">
+      <div class="hero-text">
       <h1 id="h1"><span class="h-line">Black out</span> <span class="ink-word" id="rot" aria-hidden="true">your details</span><span class="sr">your details</span> <span class="h-line">before the AI reads your papers.</span></h1>
       <p class="lead">People paste lab reports, bank letters and agreements into AI chatbots, with their name, phone, Aadhaar and account number inside. Syahi inks those out first, and puts them back in the answer. The AI never sees them.</p>
       <p class="tally" id="tally" role="status"><b id="n-hidden">0</b> <span>details stay with you</span> <i aria-hidden="true">·</i> <b id="n-leak" class="zero">0</b> <span>reach the AI</span></p>
+      </div>
+      <div class="art" id="art" aria-hidden="true">
+        <div class="art-card art-back"></div>
+        <div class="art-card art-mid"></div>
+        <div class="art-card art-front">
+          <p class="art-head"><b>LAB REPORT</b><span>No. 0412</span></p>
+          <p class="art-row"><span>Name</span><b data-g="names">Ananya Deshmukh</b></p>
+          <p class="art-row"><span>Phone</span><b data-g="contact">98200 14477</b></p>
+          <p class="art-row"><span>Aadhaar</span><b data-g="ids">4921 5306 6788</b></p>
+          <p class="art-row"><span>Account</span><b data-g="money">50100234567891</b></p>
+          <p class="art-row"><span>Address</span><b data-g="place">Baner Road, Pune</b></p>
+          <p class="art-row"><span>Born</span><b data-g="dates">14/03/1992</b></p>
+          <p class="art-lines"><i></i><i></i><i></i></p>
+          <span class="art-stamp">Safe to send</span>
+        </div>
+        <span class="art-chip c1">[PERSON_1]</span>
+        <span class="art-chip c2">[AADHAAR_1]</span>
+        <span class="art-chip c3">check digit ✓</span>
+        <span class="pen"></span>
+      </div>
     </section>
 
     <div class="ticker" aria-hidden="true"><div class="ticker-run" id="ticker"></div></div>
+    <div class="drips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
     <section class="step" aria-labelledby="s1">
       <div class="step-head">
@@ -138,6 +167,7 @@
         <li><b>Nobody has audited it.</b> You are trusting the code this page sends you. It is open, and short enough to read.</li>
       </ul>
     </section>
+    <div class="shout" aria-hidden="true"><div class="shout-run" id="shout"></div></div>
   </main>
 
   <footer class="foot"><p>Syahi · built for hack-mas 2026 · <a href="https://github.com/Karmansingh09/syahi">GitHub</a> · MIT · Every person and number in the samples is invented.</p></footer>
