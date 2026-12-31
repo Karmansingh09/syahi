@@ -1,0 +1,8 @@
+{
+  "name": "syahi",
+  "version": "1.0.0",
+  "description": "Black out your personal details before an AI reads your papers, and put them back in its answer. Runs in the browser.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": { "test": "node --test", "serve": "python3 -m http.server 4176 --directory site" }
+}
