@@ -1,4 +1,4 @@
-import { mask, restore, leaks, tally, unsupportedNumbers, GROUPS, TYPES } from './lib/syahi.js';
+import { mask, restore, leaks, tally, suspects, unsupportedNumbers, misplacedNumbers, GROUPS, TYPES } from './lib/syahi.js';
 import { lock, unlock } from './lib/vault.js';
 import { readFile } from './lib/files.js';
 import { SAMPLES } from './lib/samples.js';
@@ -27,6 +27,7 @@ const state = {
   extra: [],        // words the person chose to hide
   keep: [],         // values the person chose to show
   result: { safe: '', keys: [], spans: [] },
+  fine: new Set(),  // unsure words the person looked at and left readable
   opened: null,     // a key opened from a saved file, used instead of this paper's key
   fresh: true,      // play the ink animation on the next draw
 };
@@ -92,19 +93,27 @@ function draw() {
   }
   paint($('#safe'), result.safe, safeSpans, (s) => el('span', { class: 'ink', 'data-g': s.group, 'data-t': s.token, title: `${s.name}, hidden`, text: s.token }));
 
-  // Count again from scratch: what would a fresh look at the safe copy still find?
+  // Syahi cannot see what it missed, so it never calls the copy safe. It shows
+  // what it hid, what the person chose to show, and what it is unsure about.
   const everything = mask(text, { extra: state.extra });
   const left = leaks(result.safe, { extra: state.extra }).length;
+  const unsure = suspects(text, opts()).filter((u) => !state.fine.has(u.value));
   if (state.fresh && text.trim()) { const sheet = $('#source'); sheet.classList.remove('is-scan'); void sheet.offsetWidth; sheet.classList.add('is-scan'); }
-  stamp($('#stamp-safe'), !text.trim() ? null : left ? ['Details showing', 'bad'] : ['Safe to send', 'ok'], state.fresh);
-  bump($('#n-hidden'), result.keys.length);
-  bump($('#n-leak'), left);
-  $('#n-leak').className = left ? 'bad' : 'zero';
+  const n = result.keys.length;
+  stamp($('#stamp-safe'), !text.trim() ? null : left ? ['Details showing', 'bad'] : unsure.length ? [`Check ${unsure.length} more`, 'warn'] : n ? [`${n} inked`, 'ok'] : ['Nothing found', 'warn'], state.fresh);
+  bump($('#n-hidden'), n);
+  bump($('#n-check'), unsure.length + left);
+  $('#n-check').className = left ? 'bad' : unsure.length ? 'warn' : 'zero';
+  $('#tally-live').textContent = text.trim() ? `${n} details inked out. ${unsure.length + left} for you to check.` : '';
   const note = $('#safe-note');
   note.classList.toggle('is-bad', left > 0);
   note.textContent = !text.trim() ? 'Nothing to send yet.'
     : left ? `${left} personal detail${left === 1 ? ' is' : 's are'} still readable, because you chose to show ${left === 1 ? 'it' : 'them'}.`
-      : result.keys.length ? 'Read it before you send it. Nothing personal that Syahi knows of is left.' : 'Syahi found nothing personal here. Read it yourself before you send it.';
+      : n ? `Syahi inked ${n} detail${n === 1 ? '' : 's'}. It cannot see what it missed, so read this copy before you send it.` : 'Syahi found nothing personal here. It can miss things: read this copy yourself before you send it.';
+  const sus = $('#sus');
+  sus.hidden = !unsure.length;
+  $('#sus-list').replaceChildren(...unsure.map((u) => el('button', { type: 'button', class: `sus-chip${u.kind === 'code' ? ' is-code' : ''}`, title: 'Black this out', onclick: () => hideWord(u.value) }, u.value, u.times > 1 ? el('small', { text: `×${u.times}` }) : null)));
+  $('#sus-fine').onclick = () => { for (const u of unsure) state.fine.add(u.value); draw(); };
 
   // Group switches, with how many details each holds.
   const all = tally(everything.keys);
@@ -137,7 +146,7 @@ function drawOutbox() {
   const text = state.text.trim() ? message(state.result.safe, $('#ask').value) : '';
   const out = [];
   let at = 0;
-  for (const m of text.matchAll(/\[[A-Z]+_\d+(?:_[A-Z])?\]/g)) {
+  for (const m of text.matchAll(/\[[A-Z]+(?:_[A-Z]+)*_\d+(?:_[A-Z])?\]/g)) {
     if (m.index > at) out.push(text.slice(at, m.index));
     out.push(el('span', { class: 'ink', text: m[0] }));
     at = m.index + m[0].length;
@@ -163,26 +172,30 @@ function drawAnswer() {
     return;
   }
   const r = restore(answer, state.opened ?? state.result.keys);
-  // Numbers the AI states that are nowhere in the paper. Needs the paper, so
-  // it is skipped when only a saved key is open.
+  // Two narrow checks on the numbers. Both need the paper, so they are skipped
+  // when only a saved key is open.
   const canCheck = !state.opened && state.text.trim();
-  const odd = canCheck ? unsupportedNumbers(r.text, state.text).filter((n) => !r.spans.some((p) => n.start < p.end && n.end > p.start)) : [];
-  const spans = [...r.spans.map((p) => ({ ...p, kind: 'back' })), ...odd.map((n) => ({ start: n.start, end: n.end, kind: 'odd' }))].sort((x, y) => x.start - y.start);
+  const inName = (n) => r.spans.some((p) => n.start < p.end && n.end > p.start);
+  const odd = canCheck ? unsupportedNumbers(r.text, state.text).filter((n) => !inName(n)) : [];
+  const swapped = canCheck ? misplacedNumbers(r.text, state.text).filter((n) => !inName(n)) : [];
+  const spans = [...r.spans.map((p) => ({ ...p, kind: 'back' })), ...odd.map((n) => ({ start: n.start, end: n.end, kind: 'odd', tip: 'This number is not in your paper' })), ...swapped.map((n) => ({ start: n.start, end: n.end, kind: 'swap', tip: `In your paper this number is not on the "${n.label}" line` }))].sort((x, y) => x.start - y.start);
   const keepFresh = state.fresh;
   state.fresh = true;
-  paint(box, r.text, spans, (p) => el('span', { class: p.kind, title: p.kind === 'odd' ? 'This number is not in your paper' : null, text: r.text.slice(p.start, p.end) }));
+  paint(box, r.text, spans, (p) => el('span', { class: p.kind, title: p.tip ?? null, text: r.text.slice(p.start, p.end) }));
   state.fresh = keepFresh;
   $('#copy-back').hidden = false;
-  stamp($('#stamp-back'), odd.length ? ['Check the numbers', 'bad'] : r.restored ? ['Details back', 'ok'] : null, true);
+  stamp($('#stamp-back'), swapped.length ? ['Mixed up?', 'bad'] : odd.length ? ['New numbers', 'warn'] : r.restored ? ['Details back', 'ok'] : null, true);
   note.textContent = r.unknown.length
-    ? `${r.restored} put back. ${r.unknown.length} placeholder${r.unknown.length === 1 ? '' : 's'} not in your key: ${r.unknown.slice(0, 4).join(', ')}. The AI may have invented ${r.unknown.length === 1 ? 'it' : 'them'}.`
-    : r.restored ? `${r.restored} detail${r.restored === 1 ? '' : 's'} put back, on your device. The AI never saw ${r.restored === 1 ? 'it' : 'them'}.` : 'This answer has no placeholders in it.';
+    ? `${r.restored} put back. ${r.unknown.length} placeholder${r.unknown.length === 1 ? '' : 's'} not in your key: ${r.unknown.slice(0, 4).join(', ')}. The AI changed or invented ${r.unknown.length === 1 ? 'it' : 'them'}.`
+    : r.restored ? `${r.restored} detail${r.restored === 1 ? '' : 's'} put back, on your device.` : 'This answer has no placeholders in it.';
   check.hidden = !canCheck;
-  check.classList.toggle('is-bad', odd.length > 0);
-  const list = [...new Set(odd.map((n) => n.raw))];
-  check.textContent = odd.length
-    ? `${list.length} number${list.length === 1 ? '' : 's'} in this answer ${list.length === 1 ? 'is' : 'are'} not in your paper: ${list.slice(0, 8).join(', ')}. The AI added ${list.length === 1 ? 'it' : 'them'}: it can be advice, or a mistake. Check before you trust this answer.`
-    : 'Checked: every number in this answer is also in your paper.';
+  check.classList.toggle('is-bad', swapped.length > 0);
+  check.classList.toggle('is-warn', !swapped.length && odd.length > 0);
+  const list = [...new Set(odd.map((x) => x.raw))];
+  const parts = [];
+  if (swapped.length) parts.push(`${swapped.slice(0, 3).map((x) => `The answer puts ${x.raw} beside "${x.label}", but your paper reads: ${x.line}.`).join(' ')} The AI may have mixed up two results.`);
+  if (odd.length) parts.push(`${list.length} number${list.length === 1 ? '' : 's'} in this answer ${list.length === 1 ? 'is' : 'are'} not in your paper: ${list.slice(0, 8).join(', ')}. The AI added ${list.length === 1 ? 'it' : 'them'}: it can be advice, or a mistake.`);
+  check.textContent = parts.length ? parts.join(' ') : 'No new numbers, and none beside the wrong label that Syahi could spot. This checks numbers only, not whether the advice is right.';
 }
 
 // ───────────────────────────── actions ───────────────────────────
@@ -192,6 +205,7 @@ function load(text, sample = null) {
   state.sampleId = sample?.id ?? null;
   state.keep = [];
   state.extra = [];
+  state.fine = new Set();
   state.opened = null;
   state.fresh = true;
   $('#vault-status').textContent = '';
@@ -289,7 +303,8 @@ function init() {
     e.preventDefault();
     depth = 0; veil.hidden = true;
     const file = e.dataTransfer.files?.[0];
-    if (file) { openFile(file); tray.scrollIntoView({ block: 'center', behavior: MOTION ? 'smooth' : 'auto' }); }
+    const more = e.dataTransfer.files.length - 1;
+    if (file) { openFile(file).then(() => { if (more > 0) $('#file-status').textContent += ` Only the first of the ${more + 1} files was read.`; }); tray.scrollIntoView({ block: 'center', behavior: MOTION ? 'smooth' : 'auto' }); }
   });
   $('#ask').addEventListener('input', drawOutbox);
 

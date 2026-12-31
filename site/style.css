@@ -412,3 +412,24 @@ html { overflow-x: clip; }
   .tray .btn { grid-column: 1 / -1; }
   .rail a { padding-right: 10px; font-size: 14px; }
 }
+
+/* ══════════ fifth pass: honest about what it is unsure of ══════════ */
+:root { --warn: #8a5200; }
+[data-theme="night"] { --warn: #ffc247; }
+.tally b.warn { background: var(--go); color: var(--on-pop); outline: 3px dashed var(--ink); outline-offset: 2px; }
+.stamp[data-kind="warn"] { color: var(--warn); }
+.sus { margin-top: 22px; padding: 18px 20px; border: 3px dashed var(--ink); background: color-mix(in srgb, var(--go) 26%, var(--sheet)); display: grid; gap: 12px; justify-items: start; }
+.sus-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.sus-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 2px solid var(--ink); background: var(--sheet); font: 500 15px/1.2 var(--mono); cursor: pointer; position: relative; overflow: hidden; }
+.sus-chip.is-code { border-style: dashed; }
+.sus-chip small { font-size: 13px; color: var(--soft); }
+.sus-chip::before { content: ""; position: absolute; inset: 0; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .22s cubic-bezier(.6, 0, .2, 1); }
+.sus-chip:hover::before, .sus-chip:focus-visible::before { transform: scaleX(1); }
+.sus-chip:hover, .sus-chip:focus-visible { color: var(--sheet); }
+.sus-chip > * , .sus-chip { z-index: 0; }
+.sus-chip:hover { color: transparent; }
+.swap { background: var(--bad); color: #fff; padding: .12em .22em; border-radius: 2px; font-weight: 500; }
+.odd { background: color-mix(in srgb, var(--go) 60%, var(--sheet)); text-decoration-color: var(--warn); color: var(--on-pop); }
+.check.is-warn { background: var(--go); color: var(--on-pop); }
+@media (prefers-reduced-motion: no-preference) { .sus:not([hidden]) { animation: rise .35s ease-out both; } }
+@media (max-width: 820px) { .rail { bottom: 8px; } .rail a { font-size: 0; gap: 0; padding: 5px; min-height: 0; } .rail a b { font-size: 14px; } }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Syahi – black out your details before the AI reads your papers</title>
   <meta name="description" content="Paste a lab report, a bank complaint or an agreement. Syahi blacks out names, phone numbers, Aadhaar, PAN and bank details before you give it to an AI, then puts them back in the answer. It runs in your browser and nothing is uploaded.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#f5f2ea">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f5f2ea'/%3E%3Crect x='4' y='8' width='24' height='6' fill='%23111'/%3E%3Crect x='4' y='18' width='15' height='6' fill='%23111'/%3E%3Crect x='21' y='18' width='7' height='6' fill='%23ffe14d'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -27,8 +27,9 @@
     <section class="hero" aria-labelledby="h1">
       <div class="hero-text">
       <h1 id="h1"><span class="h-line">Black out</span> <span class="ink-word" id="rot" aria-hidden="true">your details</span><span class="sr">your details</span> <span class="h-line">before the AI reads your papers.</span></h1>
-      <p class="lead">People paste lab reports, bank letters and agreements into AI chatbots, with their name, phone, Aadhaar and account number inside. Syahi inks those out first, and puts them back in the answer. The AI never sees them.</p>
-      <p class="tally" id="tally" role="status"><b id="n-hidden">0</b> <span>details stay with you</span> <i aria-hidden="true">·</i> <b id="n-leak" class="zero">0</b> <span>reach the AI</span></p>
+      <p class="lead">People paste lab reports, bank letters and agreements into AI chatbots, with their name, phone, Aadhaar and account number inside. Syahi inks those out first, shows you what it was not sure about, and puts everything back in the answer.</p>
+      <p class="tally" id="tally"><b id="n-hidden">0</b> <span>details inked out</span> <i aria-hidden="true">·</i> <b id="n-check" class="zero">0</b> <span>for you to check</span></p>
+      <p class="sr" id="tally-live" role="status"></p>
       </div>
       <div class="art" id="art" aria-hidden="true">
         <div class="art-card art-back"></div>
@@ -86,6 +87,12 @@
         </div>
       </div>
 
+      <div class="sus" id="sus" hidden>
+        <p><b>Syahi is not sure about these.</b> It did not hide them. Tap any that are personal and it will black them out everywhere.</p>
+        <div class="sus-list" id="sus-list"></div>
+        <button type="button" class="link" id="sus-fine">None of these are personal</button>
+      </div>
+
       <div class="controls">
         <div>
           <h3>What to black out</h3>
@@ -124,7 +131,7 @@
         <div class="vault">
           <h3><label for="pw">Need the answer tomorrow? Lock this key with a password</label></h3>
           <div class="row">
-            <input type="password" id="pw" autocomplete="new-password" placeholder="Password, 6 or more characters">
+            <input type="password" id="pw" autocomplete="new-password" placeholder="Password, 8 or more characters">
             <button type="button" class="btn btn-sm" id="key-save">Save locked key</button>
             <label class="btn btn-sm file">Open a saved key<input type="file" id="key-file" accept=".json,application/json"></label>
           </div>
@@ -155,12 +162,13 @@
     <section id="how" class="prose dark" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
       <ul class="facts cards">
-        <li><b>It checks numbers, it does not just guess.</b> A 12-digit number is called an Aadhaar only if its last digit is the correct check digit (the Verhoeff method). Card numbers and GST numbers are checked the same way with their own methods.</li>
-        <li><b>It knows Indian papers.</b> PAN, IFSC, UPI IDs, voter ID, vehicle numbers, PIN codes, bank accounts, phone numbers, and names after words like "Patient Name", "S/o", "Shri" or "Dear".</li>
+        <li><b>It uses the real check digits.</b> A number written like an Aadhaar is called one only if its last digit passes the Verhoeff check. Cards are checked with Luhn and GST numbers with their own check character. A number after the word "Aadhaar" is hidden either way, in case of a typing mistake.</li>
+        <li><b>It is built for Indian papers.</b> PAN, IFSC, UPI IDs, vehicle and passport numbers, hospital and policy IDs, PIN codes and addresses. Names are found by labels ("Patient Name", "S/o", "Shri", "नाम") and by a list of about 1,000 common Indian names.</li>
+        <li><b>It never says "safe".</b> Syahi cannot see what it missed. So it lists the words and codes it was unsure about and lets you black them out with one tap.</li>
         <li><b>One person stays one person.</b> The same name always becomes the same placeholder, so the AI can still follow who did what.</li>
-        <li><b>It checks the answer too.</b> Every number in the AI's answer is looked up in your paper. A number that is not there is underlined in red, so a made-up test result does not pass quietly.</li>
+        <li><b>It checks the answer's numbers.</b> A number that is not in your paper is marked. So is a number that is in your paper but beside the wrong test name, the kind of mix-up that is easy to miss.</li>
         <li><b>The key never leaves.</b> The list of real values lives in this tab's memory. There is no server, no account and no storage. Close the tab and it is gone, unless you save it as a file locked with your password.</li>
-        <li><b>You can prove it.</b> Turn off your internet after the page loads. Everything still works.</li>
+        <li><b>No server to send to.</b> The page's security rules block its scripts from making network requests, and PDFs are read in the page itself. It also works with the internet switched off.</li>
       </ul>
       <h3>Real and stand-in in this demo</h3>
       <ul class="facts pair">
@@ -172,12 +180,12 @@
     <section id="limits" class="prose" aria-labelledby="limits-h">
       <h2 id="limits-h">What it cannot do</h2>
       <ul class="facts">
-        <li><b>It can miss a name.</b> Names are found from the words around them. A nickname in the middle of a sentence can slip through. That is why you see the copy first and can black out any word yourself.</li>
+        <li><b>It will miss some names.</b> A name with no label that is not on its list of common names is not hidden, though it usually shows up in the "not sure" list. Hindi text is covered only after labels such as नाम and श्री. You must read the copy yourself.</li>
         <li><b>What is left can still point to you.</b> A rare illness, an employer or an exact date can identify a person even without a name. Read the safe copy with that in mind.</li>
         <li><b>It reads text, not pictures.</b> It opens PDF, Word (.docx) and text files. A scanned PDF or a photo has no text in it, so Syahi cannot read it.</li>
         <li><b>It does not make advice correct.</b> An AI can still be wrong about your report. Ask a doctor, a lawyer or your bank before you act.</li>
-        <li><b>The number check is narrow.</b> It tells you a number is not in your paper. It cannot tell you whether a sentence is true, and a number the AI added can be honest advice ("come back in 7 days").</li>
-        <li><b>It is not the first.</b> Browser extensions such as Rescriber also swap details for placeholders. Syahi needs no install, knows Indian ID numbers by their check digits, and checks the answer against your paper.</li>
+        <li><b>The number check is narrow.</b> It looks at numbers only. It can miss a mix-up when the AI uses a short form your paper does not use ("Hb" for "Haemoglobin"), and it cannot tell whether advice is right.</li>
+        <li><b>It is not the first.</b> Browser extensions such as Rescriber also swap details for placeholders. What Syahi adds: no install, Indian ID formats and names, an honest "not sure" list, and a check of the answer's numbers.</li>
         <li><b>Nobody has audited it.</b> You are trusting the code this page sends you. It is open, and short enough to read.</li>
       </ul>
     </section>
