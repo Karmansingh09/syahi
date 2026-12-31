@@ -18,6 +18,7 @@ Try the other samples, switch a group off, or black out any word yourself.
 
 ![Two sheets](docs/desk.png)
 ![The answer with details restored](docs/answer.png)
+![A made-up result is caught](docs/caught.png)
 
 ## What is inside
 
@@ -28,6 +29,8 @@ Try the other samples, switch a group off, or black out any word yourself.
 | Names | Found from the words around them ("Patient Name:", "S/o", "Shri", "Dear", a sign-off), then hidden everywhere they recur. |
 | One person stays one person | The same value always gets the same placeholder. Another spelling of person 1 becomes `[PERSON_1_B]`, so the original text can be rebuilt exactly. A relative with the same surname is a different person. |
 | Putting it back | Placeholders in the AI's answer are replaced with the real values, even if the AI wrote `[Person 1]` or `PERSON_1`. Placeholders the AI invented are reported. |
+| Checks the answer | Every number in the AI's answer is looked up in your paper. One that is not there (a test result the AI made up) is underlined in red. Try **Sample with a mistake**. |
+| Locked key | Save the key as a file encrypted with your password (AES-256-GCM, PBKDF2) and open it another day to restore an answer. |
 | A second look | After inking, Syahi scans the safe copy again from scratch and counts anything personal still readable. |
 | Your choices | Switch a group off, show one value to the AI, or black out any word. |
 
@@ -43,7 +46,7 @@ The page's content security policy forbids every network request except loading 
 
 ```sh
 git clone https://github.com/Karmansingh09/syahi && cd syahi
-npm test        # 14 tests, no dependencies
+npm test        # 19 tests, no dependencies
 npm run serve   # http://localhost:4176
 ```
 
@@ -57,9 +60,12 @@ npm run serve   # http://localhost:4176
 - It can miss a name. Names are found from context, so a nickname in the middle of a sentence can slip through. You see the copy first and can black out any word.
 - What is left can still point to a person: a rare illness, an employer, an exact date.
 - It reads text, not scans or photos.
+- The number check is narrow: it says a number is not in your paper, not whether a sentence is true.
 - It does not make an AI's advice correct.
 - Nobody has audited it.
 
-Tools that remove personal data from text exist (Microsoft Presidio is a well-known one). Syahi is the small in-browser version for Indian papers, with the answer restored afterwards.
+Syahi is not the first of its kind. Microsoft Presidio removes personal data on servers, and browser extensions such as Rescriber swap details for placeholders inside ChatGPT. Syahi needs no install, knows Indian ID numbers by their check digits, and checks the AI's answer against your paper.
+
+Why it matters: in a KFF poll (US, early 2026), 41% of adults who use AI for health said they had put medical information such as test results into a chatbot.
 
 Built for hack-mas 2026. MIT licence. Fonts: Atkinson Hyperlegible, IBM Plex Mono, Noto Sans Devanagari (SIL Open Font License).

@@ -75,6 +75,11 @@ mark, .ink, .back { padding: .12em .22em; margin: 0 -.02em; border-radius: 2px; 
 mark { background: var(--c, var(--go)); cursor: help; }
 .ink { background: var(--ink); color: #fff; font-weight: 500; border-bottom: 4px solid var(--c, var(--go)); white-space: nowrap; }
 .back { background: var(--go); }
+.odd { background: #ffd9de; padding: .12em .22em; border-radius: 2px; text-decoration: underline wavy #c8102e 2px; text-underline-offset: 4px; font-weight: 500; }
+.links { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; justify-content: flex-end; }
+.check { margin-top: 18px; padding: 14px 18px; border: 2px solid var(--ink); background: var(--contact); font-weight: 700; }
+.check.is-bad { background: #c8102e; color: #fff; }
+.vault { padding: 18px 16px; border-top: 2px solid var(--ink); }
 [data-g="names"] { --c: var(--names); } [data-g="contact"] { --c: var(--contact); } [data-g="ids"] { --c: var(--ids); }
 [data-g="money"] { --c: var(--money); } [data-g="place"] { --c: var(--place); } [data-g="dates"] { --c: var(--dates); } [data-g="custom"] { --c: var(--custom); }
 
@@ -87,7 +92,7 @@ mark { background: var(--c, var(--go)); cursor: help; }
 .group.is-off { background: none; text-decoration: line-through; text-decoration-thickness: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .controls .row { margin-top: 0; }
-input[type="text"] { border: 2px solid var(--ink); background: var(--sheet); padding: 10px 12px; min-height: 48px; font-size: 17px; flex: 1 1 220px; min-width: 0; }
+input[type="text"], input[type="password"] { border: 2px solid var(--ink); background: var(--sheet); padding: 10px 12px; min-height: 48px; font-size: 17px; flex: 1 1 220px; min-width: 0; }
 #ask { width: 100%; display: block; }
 .field { display: block; font-weight: 700; margin-bottom: 6px; }
 .fine { font-size: 16px; color: var(--soft); margin-top: 10px; }

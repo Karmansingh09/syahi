@@ -75,6 +75,16 @@
           <thead><tr><th scope="col">The AI sees</th><th scope="col">It stands for</th><th scope="col">Why Syahi hid it</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
           <tbody id="keys"></tbody>
         </table>
+        <div class="vault">
+          <h3><label for="pw">Need the answer tomorrow? Lock this key with a password</label></h3>
+          <div class="row">
+            <input type="password" id="pw" autocomplete="new-password" placeholder="Password, 6 or more characters">
+            <button type="button" class="btn btn-sm" id="key-save">Save locked key</button>
+            <label class="btn btn-sm file">Open a saved key<input type="file" id="key-file" accept=".json,application/json"></label>
+          </div>
+          <p class="say" id="vault-status" role="status"></p>
+          <p class="fine">The file is encrypted on this device (AES-256, key made from your password). Without the password it shows nothing. If you forget the password, nobody can open it.</p>
+        </div>
       </details>
     </section>
 
@@ -82,7 +92,7 @@
       <div class="step-head"><span class="num" aria-hidden="true">3</span><h2 id="s3">Paste the answer. Get your details back.</h2></div>
       <div class="desk">
         <div class="sheet-wrap">
-          <p class="sheet-title"><label for="answer">What the AI wrote</label> <button type="button" class="link" id="sample-answer">Use a sample answer</button></p>
+          <p class="sheet-title"><label for="answer">What the AI wrote</label> <span class="links"><button type="button" class="link" id="sample-answer">Sample answer</button> <button type="button" class="link" id="sample-wrong">Sample with a mistake</button></span></p>
           <textarea class="sheet sheet-edit" id="answer" spellcheck="false" placeholder="Paste the AI's answer here."></textarea>
           <p class="sheet-foot" id="answer-note">The sample answer was written by us for the demo, not by an AI.</p>
         </div>
@@ -92,6 +102,7 @@
           <p class="sheet-foot" id="back-note" role="status">Your details are put back here, on your device.</p>
         </div>
       </div>
+      <p class="check" id="check-note" role="status" hidden></p>
     </section>
 
     <section id="how" class="prose" aria-labelledby="how-h">
@@ -100,13 +111,14 @@
         <li><b>It checks numbers, it does not just guess.</b> A 12-digit number is called an Aadhaar only if its last digit is the correct check digit (the Verhoeff method). Card numbers and GST numbers are checked the same way with their own methods.</li>
         <li><b>It knows Indian papers.</b> PAN, IFSC, UPI IDs, voter ID, vehicle numbers, PIN codes, bank accounts, phone numbers, and names after words like "Patient Name", "S/o", "Shri" or "Dear".</li>
         <li><b>One person stays one person.</b> The same name always becomes the same placeholder, so the AI can still follow who did what.</li>
-        <li><b>The key never leaves.</b> The list of real values lives in this tab's memory. There is no server, no account and no storage. Close the tab and it is gone.</li>
+        <li><b>It checks the answer too.</b> Every number in the AI's answer is looked up in your paper. A number that is not there is underlined in red, so a made-up test result does not pass quietly.</li>
+        <li><b>The key never leaves.</b> The list of real values lives in this tab's memory. There is no server, no account and no storage. Close the tab and it is gone, unless you save it as a file locked with your password.</li>
         <li><b>You can prove it.</b> Turn off your internet after the page loads. Everything still works.</li>
       </ul>
       <h3>Real and stand-in in this demo</h3>
       <ul class="facts">
-        <li><b>Real:</b> the detection, the check-digit maths, the blacking out and the putting back, all running in your browser, covered by automated tests.</li>
-        <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us. Syahi does not call any AI itself; you carry the safe copy to the AI of your choice.</li>
+        <li><b>Real:</b> the detection, the check-digit maths, the blacking out and the putting back, the check of the answer's numbers and the password lock, all running in your browser, covered by automated tests.</li>
+        <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us, one of them with a mistake put in on purpose. Syahi does not call any AI itself; you carry the safe copy to the AI of your choice.</li>
       </ul>
     </section>
 
@@ -117,6 +129,8 @@
         <li><b>What is left can still point to you.</b> A rare illness, an employer or an exact date can identify a person even without a name. Read the safe copy with that in mind.</li>
         <li><b>It reads text, not pictures.</b> Scanned reports and photos are not read. Paste the text or open a .txt file.</li>
         <li><b>It does not make advice correct.</b> An AI can still be wrong about your report. Ask a doctor, a lawyer or your bank before you act.</li>
+        <li><b>The number check is narrow.</b> It tells you a number is not in your paper. It cannot tell you whether a sentence is true, and a number the AI added can be honest advice ("come back in 7 days").</li>
+        <li><b>It is not the first.</b> Browser extensions such as Rescriber also swap details for placeholders. Syahi needs no install, knows Indian ID numbers by their check digits, and checks the answer against your paper.</li>
         <li><b>Nobody has audited it.</b> You are trusting the code this page sends you. It is open, and short enough to read.</li>
       </ul>
     </section>

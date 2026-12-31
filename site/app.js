@@ -1,4 +1,5 @@
-import { mask, restore, leaks, tally, GROUPS, TYPES } from './lib/syahi.js';
+import { mask, restore, leaks, tally, unsupportedNumbers, GROUPS, TYPES } from './lib/syahi.js';
+import { lock, unlock } from './lib/vault.js';
 import { SAMPLES } from './lib/samples.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,6 +25,7 @@ const state = {
   extra: [],        // words the person chose to hide
   keep: [],         // values the person chose to show
   result: { safe: '', keys: [], spans: [] },
+  opened: null,     // a key opened from a saved file, used instead of this paper's key
   fresh: true,      // play the ink animation on the next draw
 };
 const opts = () => ({ off: [...state.off], extra: state.extra, keep: state.keep });
@@ -109,22 +111,35 @@ function drawAnswer() {
   const answer = $('#answer').value;
   const box = $('#back');
   const note = $('#back-note');
+  const check = $('#check-note');
   if (!answer.trim()) {
     box.replaceChildren();
     box.dataset.empty = 'The answer appears here, with your real details back in place.';
-    note.textContent = 'Your details are put back here, on your device.';
+    note.textContent = state.opened ? `Using a saved key with ${state.opened.length} values.` : 'Your details are put back here, on your device.';
     $('#copy-back').hidden = true;
+    check.hidden = true;
     return;
   }
-  const r = restore(answer, state.result.keys);
+  const r = restore(answer, state.opened ?? state.result.keys);
+  // Numbers the AI states that are nowhere in the paper. Needs the paper, so
+  // it is skipped when only a saved key is open.
+  const canCheck = !state.opened && state.text.trim();
+  const odd = canCheck ? unsupportedNumbers(r.text, state.text).filter((n) => !r.spans.some((p) => n.start < p.end && n.end > p.start)) : [];
+  const spans = [...r.spans.map((p) => ({ ...p, kind: 'back' })), ...odd.map((n) => ({ start: n.start, end: n.end, kind: 'odd' }))].sort((x, y) => x.start - y.start);
   const keepFresh = state.fresh;
   state.fresh = true;
-  paint(box, r.text, r.spans, (s) => el('span', { class: 'back', text: r.text.slice(s.start, s.end) }));
+  paint(box, r.text, spans, (p) => el('span', { class: p.kind, title: p.kind === 'odd' ? 'This number is not in your paper' : null, text: r.text.slice(p.start, p.end) }));
   state.fresh = keepFresh;
   $('#copy-back').hidden = false;
   note.textContent = r.unknown.length
     ? `${r.restored} put back. ${r.unknown.length} placeholder${r.unknown.length === 1 ? '' : 's'} not in your key: ${r.unknown.slice(0, 4).join(', ')}. The AI may have invented ${r.unknown.length === 1 ? 'it' : 'them'}.`
     : r.restored ? `${r.restored} detail${r.restored === 1 ? '' : 's'} put back, on your device. The AI never saw ${r.restored === 1 ? 'it' : 'them'}.` : 'This answer has no placeholders in it.';
+  check.hidden = !canCheck;
+  check.classList.toggle('is-bad', odd.length > 0);
+  const list = [...new Set(odd.map((n) => n.raw))];
+  check.textContent = odd.length
+    ? `${list.length} number${list.length === 1 ? '' : 's'} in this answer ${list.length === 1 ? 'is' : 'are'} not in your paper: ${list.slice(0, 8).join(', ')}. The AI added ${list.length === 1 ? 'it' : 'them'}: it can be advice, or a mistake. Check before you trust this answer.`
+    : 'Checked: every number in this answer is also in your paper.';
 }
 
 // ───────────────────────────── actions ───────────────────────────
@@ -134,12 +149,15 @@ function load(text, sample = null) {
   state.sampleId = sample?.id ?? null;
   state.keep = [];
   state.extra = [];
+  state.opened = null;
   state.fresh = true;
+  $('#vault-status').textContent = '';
   $('#input').value = text;
   $('#answer').value = '';
   if (sample) $('#ask').value = sample.ask;
   for (const c of document.querySelectorAll('#samples .chip')) c.setAttribute('aria-pressed', String(c.dataset.id === state.sampleId));
   $('#sample-answer').hidden = !sample;
+  $('#sample-wrong').hidden = !sample?.wrong;
   $('#answer-note').textContent = sample ? 'The sample answer was written by us for the demo, not by an AI.' : 'Paste what the AI wrote, placeholders and all.';
   draw();
 }
@@ -234,7 +252,36 @@ function init() {
     $('#answer').value = sample.answer(state.result.keys);
     drawAnswer();
   });
-  $('#copy-back').addEventListener('click', () => copyText(restore($('#answer').value, state.result.keys).text, $('#back-note'), 'Copied, with your real details in it.'));
+  $('#sample-wrong').addEventListener('click', () => {
+    const sample = SAMPLES.find((s) => s.id === state.sampleId);
+    if (!sample?.wrong) return;
+    $('#answer').value = sample.wrong(state.result.keys);
+    drawAnswer();
+    $('#check-note').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
+  // The key as a file, locked with a password.
+  const vault = $('#vault-status');
+  $('#key-save').addEventListener('click', async () => {
+    try {
+      if (!state.result.keys.length) throw new Error('There is nothing in the key yet.');
+      saveText(await lock(state.result.keys, $('#pw').value), 'syahi-key.json');
+      vault.textContent = `Saved ${state.result.keys.length} values, locked with your password. Keep the file; the AI never gets it.`;
+    } catch (err) { vault.textContent = err.message; }
+  });
+  $('#key-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      if (file.size > 2_000_000) throw new Error('This is not a Syahi key file.');
+      state.opened = await unlock(await file.text(), $('#pw').value);
+      vault.textContent = `Key opened: ${state.opened.length} values. Paste the AI's answer in step 3.`;
+      drawAnswer();
+    } catch (err) { vault.textContent = err.message; }
+  });
+
+  $('#copy-back').addEventListener('click', () => copyText(restore($('#answer').value, state.opened ?? state.result.keys).text, $('#back-note'), 'Copied, with your real details in it.'));
 
   load(SAMPLES[0].text, SAMPLES[0]);
 }
