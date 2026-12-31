@@ -28,14 +28,14 @@ Four colour themes (paper, night ink, blue ink, green ledger):
 
 | | |
 | --- | --- |
-| Names | Found by what is around them ("Patient Name:", "Pt:", "S/o", "Shri", "नाम", a greeting, a sign-off, "nurse", "witness") and by a list of about 1,000 common Indian given names and surnames, so a name with no label is still found. Organisations and places ("Shri Ram Hospital", "Tilak Nagar") are left alone. |
+| Names | Found by what is around them ("Patient Name:", "Pt:", "S/o", "Shri", "नाम", a greeting, a sign-off, "nurse", "witness") and by a list of about 1,000 common Indian given names and surnames, so a common name with no label is still found. Rarer names depend on a label or end up in the "not sure" list. Most organisations and places ("Shri Ram Hospital", "Tilak Nagar", "Bharti Airtel") are left alone. |
 | One person stays one person | The same person always gets the same placeholder. Another spelling becomes `[PERSON_1_B]`, so the original can be rebuilt exactly. A relative who shares a surname gets a different number. |
 | Indian IDs | Aadhaar (Verhoeff check digit, or any number after the word "Aadhaar"), masked Aadhaar, VID, PAN, GSTIN (check character), voter ID, vehicle numbers by state code, passport and driving licence layouts, and anything after labels such as UHID, MRN, Emp ID, Policy No, PF No. |
 | Contact, money, place | Mobile numbers in many spellings, landlines, numbers with a country code, email, UPI IDs, bank accounts, cards (Luhn), IFSC, addresses with or without the word "address" and across several lines, PIN codes, dates of birth in several formats. Hindi digits are read too. |
 | It never says "safe" | Syahi cannot see what it missed. It lists capitalised words and codes it did not hide and lets you black them out with one tap. |
 | Opens documents | PDF (a bundled copy of Mozilla's pdf.js, run inside the page), Word .docx (a small unzip written for this project) and text files. |
 | Putting it back | Placeholders in the answer are replaced with the real values, even when the AI writes `[Person 1]`, `PERSON_1`, `[PERSON\_1]` or "Person 1's". Placeholders the AI changed beyond recognition or invented are reported. |
-| Checks the answer's numbers | A number that is nowhere in your paper is marked, unless it is plainly advice or counting ("7 days", "Step 2", "20%"). A number that is in your paper but beside the wrong label ("HDL is 160" when 160 is on the LDL line) is marked in red. |
+| Checks the answer's numbers | A number given as a reading or an amount ("ALT is 62", "Rs 31,000") that is nowhere in your paper is marked. A number that is in your paper but beside the wrong label ("HDL is 160" when 160 is on the LDL line) is marked in red. |
 | Locked key | Save the key as a file encrypted with your password (AES-256-GCM, PBKDF2-SHA256, 600,000 rounds) and open it another day. |
 
 ## How it is built
@@ -52,11 +52,22 @@ The page's content security policy is `default-src 'none'` with no `connect-src`
 
 ```sh
 git clone https://github.com/Karmansingh09/syahi && cd syahi
-npm test        # 63 tests, nothing to install
+npm test        # 73 tests, nothing to install
 npm run serve   # http://localhost:4176
 ```
 
-`test/hard.test.js` holds 34 difficult texts from an outside review that was asked to break the detector: Hinglish, chat messages, names in capitals and in lower case, tables, forms with the value on the next line, Hindi. Most of them failed at first; they pass now.
+`test/hard.test.js` holds difficult texts from two outside reviews that were asked to break the detector: Hinglish, chat messages, names in capitals and in lower case, tables, forms with the value on the next line, Hindi. Most failed at first; they pass now.
+
+### Measured, not promised
+
+The second review wrote 42 new documents with 290 personal details in them (discharge summary, payslip, FIR, chat export, CV, Hindi prose and more).
+
+| | Hidden | Only in the "not sure" list | Missed |
+| --- | --- | --- | --- |
+| As reviewed | 63% | 21% | 16% |
+| After fixing what it found | 72% | 22% | 7% |
+
+The second row is on the same documents the fixes were made from, so on papers nobody has tested the real figure will sit between the two rows. Of 188 phrases that should stay readable, 1 was hidden. The first review scored the project 5 out of 10 and the second 6.
 
 ## Real and stand-in
 
@@ -65,11 +76,12 @@ npm run serve   # http://localhost:4176
 
 ## What it cannot do
 
-- It will miss some names: a name with no label that is not on the name list. It usually appears in the "not sure" list, but you must read the copy yourself.
+- It will miss some names: a name with no label that is not on the name list, a lower-case name, a name inside a link. Many appear in the "not sure" list, not all. You must read the copy yourself.
+- Addresses without an opener such as "Flat", "H.No" or "residing at" are often missed.
 - Hindi text is covered only after labels such as नाम and श्री.
 - What is left can still point to a person: a rare illness, an employer, an exact date.
 - A scanned PDF or a photo has no text in it to read.
-- The number check looks at numbers only. It can miss a mix-up when the AI uses a short form your paper does not use, and it cannot tell whether advice is right.
+- The number check looks at numbers only. The mix-up check works on papers laid out as a table, one result per line; it misses mix-ups in ordinary sentences and when the AI uses a short form. It cannot tell whether advice is right.
 - One 12-digit number in ten passes the Aadhaar check digit by chance, so a bare 12-digit run is hidden as a plain "number", not called an Aadhaar.
 - Nobody has audited it.
 

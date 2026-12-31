@@ -92,3 +92,40 @@ test('a huge junk paste does not freeze the page', () => {
   mask(`${'a'.repeat(30000)}@`); mask('A'.repeat(30000)); mask('क'.repeat(30000));
   assert.ok(Date.now() - began < 1500, `${Date.now() - began} ms`);
 });
+
+// Cases from a second outside review, on new texts.
+const SECOND = [
+  ['Card no 5105 1051 0510 5100 and 6521 4400 1122 3344. Ration card no. 0771 2234 5567.', ['5100', '3344', '5567', '2234'], ['Card no']],
+  ['Mob.No.9876501234. Call 9 8 2 2 1 1 3 3 4 4 or 98******21.', ['9876501234', '3 3 4 4', '98******21'], ['Call']],
+  ['JOINT HOLDER    LAISHRAM ONGBI MEMCHA\nS/W/D of: HONNAPPA\nClaimant (if different): Thoibi Devi Ngangom\nWitness 1: Kersi Batliwala', ['LAISHRAM', 'MEMCHA', 'HONNAPPA', 'Thoibi', 'Ngangom', 'Kersi', 'Batliwala'], ['JOINT HOLDER']],
+  ['mera naam tenzin wangchuk hai. Mr. Ao was there with Fr. Dominic Rebello.', ['tenzin', 'wangchuk', 'Ao ', 'Dominic', 'Rebello'], ['was there']],
+  ['Asha workers met Bharti Airtel, Bajaj Auto and Tata Steel staff near Gandhi Maidan. To: Accounts Payable', [], ['Asha workers', 'Bharti Airtel', 'Bajaj Auto', 'Tata Steel', 'Gandhi Maidan', 'Accounts Payable']],
+  ['Date of birth (in figures): 09/02/2011. जन्म: 09/05/1992', ['09/02/2011', '09/05/1992'], []],
+  ['डॉक्टर मेहरोत्रा ने देखा।', ['मेहरोत्रा'], ['डॉक्टर', 'ने देखा']],
+];
+for (const [text, hidden, kept] of SECOND) {
+  test(`second review: ${text.slice(0, 44).replace(/\n/g, ' ')}`, () => {
+    const { safe, keys } = mask(text);
+    for (const h of hidden) assert.ok(!safe.includes(h), `"${h}" is still readable in: ${safe}`);
+    for (const k of kept) assert.ok(safe.includes(k), `"${k}" should not be hidden: ${safe}`);
+    assert.equal(restore(safe, keys).text, text);
+  });
+}
+
+test('second review: an unknown name that opens a sentence is at least listed', () => {
+  assert.ok(suspects('Blessy from HR will call you.').some((s) => s.value === 'Blessy'));
+});
+
+test('second review: an honest answer that names two tests in one sentence is not called a mix-up', () => {
+  const paper = 'Fasting Blood Sugar : 148 mg/dL (70-100)\nPost Prandial Blood Sugar : 212 mg/dL (up to 140)';
+  assert.deepEqual(misplacedNumbers('Fasting sugar 148 and post-meal sugar 212 are both high (targets 100 and 140).', paper), []);
+  assert.deepEqual(unsupportedNumbers('Helpline 1800 11 2233. Retest in 2027. Your gross pay comes to about 68,300.', paper).map((n) => n.raw), []);
+});
+
+test('second review: a long statement is handled quickly', () => {
+  let rows = '';
+  for (let i = 0; i < 2000; i++) rows += `0${(i % 9) + 1}/11/2026 UPI/${100000 + i}/Rohan Verma/payment ${(i * 37) % 9000}.00 Cr\n`;
+  const began = Date.now();
+  mask(rows);
+  assert.ok(Date.now() - began < 3000, `${Date.now() - began} ms`);
+});

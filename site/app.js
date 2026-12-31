@@ -112,7 +112,8 @@ function draw() {
       : n ? `Syahi inked ${n} detail${n === 1 ? '' : 's'}. It cannot see what it missed, so read this copy before you send it.` : 'Syahi found nothing personal here. It can miss things: read this copy yourself before you send it.';
   const sus = $('#sus');
   sus.hidden = !unsure.length;
-  $('#sus-list').replaceChildren(...unsure.map((u) => el('button', { type: 'button', class: `sus-chip${u.kind === 'code' ? ' is-code' : ''}`, title: 'Black this out', onclick: () => hideWord(u.value) }, u.value, u.times > 1 ? el('small', { text: `×${u.times}` }) : null)));
+  $('#sus-list').replaceChildren(...unsure.slice(0, 40).map((u) => el('button', { type: 'button', class: `sus-chip${u.kind === 'code' ? ' is-code' : ''}`, title: 'Black this out', onclick: () => hideWord(u.value) }, u.value, u.times > 1 ? el('small', { text: `×${u.times}` }) : null)));
+  if (unsure.length > 40) $('#sus-list').append(el('span', { class: 'sus-more', text: `and ${unsure.length - 40} more. Read the copy.` }));
   $('#sus-fine').onclick = () => { for (const u of unsure) state.fine.add(u.value); draw(); };
 
   // Group switches, with how many details each holds.
