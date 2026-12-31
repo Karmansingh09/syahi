@@ -61,8 +61,10 @@ export function docxText(xml) {
 }
 
 async function pdfText(buffer) {
+  // The PDF reader runs inside the page, not in a separate worker, so the page's
+  // own security rules (no network requests) apply to it too.
+  globalThis.pdfjsWorker ??= await import('../vendor/pdf.worker.min.mjs');
   const pdfjs = await import('../vendor/pdf.min.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: buffer, isEvalSupported: false, useSystemFonts: true, disableFontFace: true }).promise;
   const pages = [];
   for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {

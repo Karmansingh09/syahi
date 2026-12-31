@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { find, mask, restore, leaks, tally, unsupportedNumbers, verhoeff, verhoeffDigit, luhn, gstinValid, gstinCheck } from '../site/lib/syahi.js';
+import { find, mask, restore, leaks, tally, suspects, unsupportedNumbers, misplacedNumbers, verhoeff, verhoeffDigit, luhn, gstinValid, gstinCheck } from '../site/lib/syahi.js';
 import { SAMPLES } from '../site/lib/samples.js';
 
 const types = (text, opts) => find(text, opts).map((s) => `${s.type}:${s.value}`);
@@ -109,10 +109,13 @@ test('a result the AI made up is caught: the number is not in the paper', () => 
   assert.deepEqual(unsupportedNumbers(honest, lab.text).map((n) => n.raw), [], 'the honest answer uses only numbers from the report');
   const invented = restore(lab.wrong(keys), keys).text;
   assert.deepEqual(unsupportedNumbers(invented, lab.text).map((n) => n.raw), ['62', '58']);
+  assert.deepEqual(misplacedNumbers(invented, lab.text).map((n) => `${n.raw} beside ${n.label}`), ['6.9 beside haemoglobin', '9.8 beside tsh'], 'two real results swapped');
+  assert.deepEqual(misplacedNumbers(honest, lab.text), []);
 });
 
 test('number check: same value in another format passes, list markers and placeholders are ignored', () => {
   const paper = 'Fee Rs 24,999 on 27/12/2026. Haemoglobin 12.0 g/dL. Phone 9820077341.';
   const answer = '1. You paid 24999 rupees.\n2) Haemoglobin is 12.\n3. Call [PHONE_1] within 7 days, by 27/12/2026. T4 was not tested.';
-  assert.deepEqual(unsupportedNumbers(answer, paper).map((n) => n.raw), ['7']);
+  assert.deepEqual(unsupportedNumbers(answer, paper).map((n) => n.raw), [], 'a duration such as "7 days" is advice, not a result');
+  assert.deepEqual(unsupportedNumbers('Your haemoglobin is 11.2 and the fee was Rs 31,000.', paper).map((n) => n.raw), ['11.2', '31,000']);
 });

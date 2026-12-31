@@ -18,7 +18,7 @@ test('a wrong password, a changed file and a short password are all refused', as
   const bent = JSON.parse(file); bent.data = `${bent.data.slice(0, -6)}AAAAAA`;
   await assert.rejects(unlock(JSON.stringify(bent), 'monsoon-2026'), /Wrong password/);
   await assert.rejects(unlock('hello', 'x'), /not a Syahi key file/);
-  await assert.rejects(lock(keys, '123'), /at least 6/);
+  await assert.rejects(lock(keys, '123'), /at least 8/);
 });
 
 test('locking the same key twice gives different files', async () => {

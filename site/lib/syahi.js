@@ -4,8 +4,12 @@
 //   restore(answer, keys) -> the answer with the real details back
 //   leaks(safe)           -> details still visible in the safe copy (should be none)
 //
+//   suspects(text)       -> words and numbers it did NOT hide but is unsure about
+//
 // Plain text in, plain text out. No network, no storage: the list of real
 // values ("keys") lives only in whatever calls this.
+
+import { FIRST, LAST } from './names.js';
 
 // ───────────────────────────── checksums ─────────────────────────
 // A 12-digit number is only called an Aadhaar if its last digit is the right
@@ -58,7 +62,7 @@ export const gstinValid = (s) => /^[0-9A-Z]{15}$/.test(s) && gstinCheck(s) === s
 export const GROUPS = {
   names: 'Names',
   contact: 'Phone and email',
-  ids: 'Government IDs',
+  ids: 'ID numbers',
   money: 'Bank and payment',
   place: 'Address and PIN code',
   dates: 'Date of birth',
@@ -75,7 +79,7 @@ export const TYPES = {
   gstin: ['ids', 'GSTIN', 'GST number'],
   voter: ['ids', 'VOTER_ID', 'Voter ID'],
   vehicle: ['ids', 'VEHICLE', 'Vehicle number'],
-  idnum: ['ids', 'NUMBER', 'Long number'],
+  idnum: ['ids', 'NUMBER', 'ID or long number'],
   card: ['money', 'CARD', 'Card number'],
   account: ['money', 'ACCOUNT', 'Bank account'],
   ifsc: ['money', 'IFSC', 'IFSC code'],
@@ -87,107 +91,347 @@ export const TYPES = {
 };
 
 const UPI_HANDLES = 'okaxis|oksbi|okhdfcbank|okicici|ybl|ibl|axl|paytm|upi|apl|yapl|sbi|icici|hdfcbank|axisbank|kotak|barodampay|pnb|idfcbank|fbl|jupiteraxis|naviaxis|ptyes|ptsbi|ptaxis|pthdfc|airtel|freecharge|slice|oneyes|waaxis|wahdfcbank|wasbi|abfspay|timecosmos|rapl|pingpay|ikwik';
-const TITLE = '(?:Mr|Mrs|Ms|Miss|Dr|Shri|Smt|Sri|Kumari|Km|Prof|Adv)\\.?';
-const WORD = "[A-Z][a-zA-Z'’]+";
-const NAME = `${WORD}(?:[ \\t]+(?:${WORD}|[A-Z]\\.?)){0,3}`;
-const DATE = '(?:\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[ \\-](?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?,?[ \\-]\\d{2,4})';
+const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?';
+const DATE = `(?:\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{2,4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?[ \\-]${MONTH},?[ \\-]\\d{2,4}|${MONTH}[ ]\\d{1,2}(?:st|nd|rd|th)?,?[ ]\\d{2,4}|\\d{8})`;
+const RTO = 'AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TN|TR|TS|UK|UP|WB';
 
+const words = (s) => new Set(s.trim().split(/\s+/));
 // Capitalised words that are never part of a person's name on a form.
-const NOT_NAME = new Set(('age sex gender date dob male female address phone mobile email id no number ref lab uhid mrn sample collected reported bank hospital clinic laboratory report the and of for to sir madam customer team all valued user member account holder name patient doctor branch india limited ltd pvt private road street nagar department dept test result results unit units value range reference normal high low room ward bed bill invoice amount total rs inr pan aadhaar gst gstin ifsc upi pin code state city district tehsil taluka village post near opp flat house plot sector block floor contact tel fax web www yours faithfully sincerely regards thanks thank dear subject sub re note status type class section relation father mother husband wife spouse nominee son daughter care tenant landlord owner applicant employee student consultant referred by years year yrs months days').split(' '));
+const NOT_NAME = words(`age sex gender date dob male female address phone mobile email id no number ref lab uhid mrn sample collected reported bank hospital clinic laboratory report the and of for to sir madam customer team all valued user member account holder name patient doctor branch india limited ltd pvt private road street nagar department dept test result results unit units value range reference normal high low room ward bed bill invoice amount total rs inr pan aadhaar aadhar gst gstin ifsc upi pin code state city district tehsil taluka village post near opp flat house plot sector block floor contact tel fax web www yours faithfully sincerely regards thanks thank dear subject sub re note status type class section relation father mother husband wife spouse nominee son daughter care tenant landlord owner applicant employee student consultant referred by years year yrs months days emp pt cc bcc from born birthday passport licence license policy barcode vid uan pf esi roll remarks attendant witness advocate deponent nurse insured assured life emergency birth population paracetamol`);
+const TITLES = words('mr mrs ms miss dr shri smt sri kumari km prof adv');
+const DEGREES = words('mbbs md ms mch dm dnb bds mds frcs mrcp phd bsc msc ba ma bcom mcom btech mtech mba llb llm ca cs icwa bams bhms dgo dch bpt mpt');
+const PLACES = words(`india bharat hindustan delhi mumbai kolkata chennai bengaluru bangalore hyderabad pune ahmedabad jaipur lucknow kanpur nagpur indore bhopal patna vadodara surat ludhiana agra nashik faridabad meerut rajkot varanasi srinagar amritsar allahabad prayagraj ranchi coimbatore jodhpur madurai raipur kota chandigarh guwahati mysore mysuru gurgaon gurugram noida thane goa kochi cochin thiruvananthapuram trivandrum visakhapatnam vizag mangalore dehradun shimla jammu udaipur jalandhar patiala mohali aligarh bhubaneswar cuttack nagar maharashtra karnataka kerala gujarat rajasthan punjab haryana bihar jharkhand odisha assam telangana uttarakhand himachal kashmir bengal tamil nadu andhra pradesh uttar madhya chhattisgarh sikkim manipur mizoram nagaland tripura meghalaya arunachal ladakh bandra andheri koramangala baner`);
+// A word of this kind after a name makes the whole thing an organisation or a place, not a person.
+const TAIL = words(`hospital hospitals clinic clinics laboratory laboratories labs pathlabs pathlab diagnostics diagnostic pharma pharmacy pharmaceuticals medical medicals medicare healthcare centre center institute university college school academy bank finance financial insurance assurance ltd limited pvt private llp inc corp corporation company enterprises industries traders stores store foods food motors services solutions technologies systems society trust foundation association agency court police office ministry government govt municipal council board authority airlines railways telecom
+road rd street lane marg nagar colony apartments apartment residency chs enclave vihar puram garden gardens park chowk bazaar bazar market complex tower towers heights plaza layout extension extn circle junction estate villa villas kunj niwas nivas bhavan bhawan sadan mahal township`);
+// Capitalised words that start sentences or name things, but are not people.
+const COMMON = words(`i a an we you he she it they this that these those there here my your our his her their its me us him them who what when where why how which if but or so yet as at in on with without within from by into over under after before during since until while because although though however therefore also then now today tomorrow yesterday please kindly note no yes not nil none na self same new old other others any some each every both many much more most few all only very just still again once twice
+january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun
+is are was were be been has have had do does did will would shall should can could may might must
+haemoglobin hemoglobin hb hba1c wbc rbc platelet platelets count fasting glucose sugar vitamin serum ferritin tsh t3 t4 thyroid cholesterol hdl ldl vldl triglycerides creatinine urea bilirubin sgot sgpt alt ast alkaline phosphatase sodium potassium calcium iron total differential neutrophils lymphocytes eosinophils monocytes basophils esr crp urine blood pressure bp pulse weight height bmi ecg echo mri ct xray scan ultrasound diagnosis impression findings advice remarks comments summary history complaint complaints treatment medicine tablet capsule syrup injection dose dosage
+stable critical available unavailable pending unknown confidential urgent important approved rejected paid unpaid due overdue active inactive positive negative reactive
+manager officer director principal secretary president chairman chairperson registrar inspector constable superintendent commissioner collector magistrate judge clerk cashier accountant engineer professor teacher pathologist physician surgeon radiologist cardiologist dentist pharmacist technician receptionist supervisor executive assistant associate senior junior head chief general deputy additional authorised authorized signatory
+agreement clause deed rent rental lease licence deposit security notice period party parties first second third schedule annexure whereas terms conditions payment receipt statement transaction debit credit balance transfer neft imps rtgs atm cheque loan emi interest salary basic allowance deduction gross net tax tds form application complaint request letter certificate memo order case fir act rule law
+thanking respected hello hi hey namaste dear greetings welcome sorry okay ok hai nahi kya mera meri mere naam aap hum main ji bhai bhaiya didi papa mummy uncle aunty beta
+lab report reports page copy original duplicate office use signature sign stamp seal date time place tel ph mob website version final draft annexure enclosure enclosed ref reference dept unit ward room opd ipd icu ot`);
 
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const bare = (tok) => tok.toLowerCase().replace(/['’]s$/, '').replace(/\.$/, '');
+const isName = (w) => FIRST.has(w) || LAST.has(w);
+const isStop = (w) => NOT_NAME.has(w) || TITLES.has(w) || DEGREES.has(w) || PLACES.has(w) || COMMON.has(w);
 
-/** Every personal detail found in `text`, as non-overlapping spans in order. */
-export function find(text, opts = {}) {
+const TITLE_RE = '\\(?(?:Mr|Mrs|Ms|Miss|Dr|Shri|Smt|Sri|Kumari|Km|Prof|Adv)\\.?\\)?';
+// Labels after which a single unknown word is still accepted as a name.
+const STRONG_LABEL = "(?:(?:patient|customer|client|account|a\\/c|full|first|last|legal|emp|employee|staff|student|candidate|applicant|member|holder|insured|nominee|proposer|father|mother|husband|wife|spouse|guardian|parent|contact|doctor|tenant|landlord|owner|witness|beneficiary|payee)(?:'s)?\\s+name|name\\s+of\\s+(?:the\\s+)?[a-z ]{3,24}|account\\s+holder|name|pt|life\\s+assured|insured|nominee|father|mother|husband|wife|spouse|guardian|emergency\\s+contact|attendant|witness|deponent|advocate|signed\\s+by|referred\\s+by|ref\\.?\\s*by|contact\\s+person|complainant|applicant|tenant|landlord|lessor|lessee|owner|proposer|beneficiary|payee|guarantor|borrower)";
+const WEAK_LABEL = '(?:patient|doctor|consultant|to|from|cc|attn|attention)';
+const NAMEISH = "(?:[a-z' ]{0,18}name|pt|life\\s+assured|nominee|father|mother|spouse|husband|wife|attendant|witness)";
+const sepAfterLabel = '[ \\t]*(?:[:\\-–]|\\t| {2,})[ \\t]*';
+const RX = {
+  title: new RegExp(`(?<![A-Za-z])(?:${TITLE_RE}[ \\t]*)+$`),
+  strong: new RegExp(`(?:^|[\\n.;,|(]|\\s{2,}|\\t)[ \\t]*${STRONG_LABEL}${sepAfterLabel}$`, 'i'),
+  weak: new RegExp(`(?:^|[\\n.;,|(]|\\s{2,}|\\t)[ \\t]*${WEAK_LABEL}[ \\t]*[:\\-–][ \\t]*$`, 'i'),
+  nextLine: new RegExp(`(?:^|\\n)[ \\t]*${NAMEISH}[ \\t]*[:\\-–]?[ \\t]*\\n[ \\t]*$`, 'i'),
+  relation: /(?:(?<![A-Za-z])(?:s\/o|d\/o|w\/o|c\/o|h\/o)|\b(?:son|daughter|wife|husband|widow|father|mother|brother|sister)\s+of)[ \t]+$/i,
+  intro: /(?:\b(?:my name is|myself|mera naam|mera nam|naam|the undersigned,?)|\bI,)[ \t]*$/i,
+  iam: /\bI am[ \t]+$/,
+  greeting: /(?:^|\n)[ \t]*(?:dear|hi|hello|hey|respected|namaste|namaskar)[ \t]+$/i,
+  signoff: /(?:regards|sincerely|faithfully|thanking\s+you|thanks|truly|yours)[,.!]?[ \t]*\n+[ \t]*$/i,
+  role: /(?<![A-Za-z])(?:witness|nurse|attendant|advocate|alias|deponent|accused|informant|named|called|sister|brother|bhai|friend|neighbour|neighbor|inspector|constable|driver|papa|mummy|husband|wife|son|daughter)[ \t]+$/i,
+  one: /(?<![A-Za-z])one[ \t]+$/,
+  honorific: /^[ \t]+(?:ji|bhai|bhaiya|didi|sir|madam|uncle|aunty|saab|sahab)\b/i,
+};
+
+const DEVA_DIGITS = '०१२३४५६७८९';
+const TOKEN_WORDS = [...new Set(Object.values(TYPES).map((t) => t[1]))].sort((a, b) => b.length - a.length).map((w) => w.replace('_', '\\\\?[ _-]?')).join('|');
+const TSEP = '(?:\\\\?[ _-])?';
+const TOKEN_RE = new RegExp(`\\[\\s*(${TOKEN_WORDS})${TSEP}(\\d+)(?:${TSEP}([A-Z]))?\\s*\\]|\\b(${TOKEN_WORDS})\\\\?_(\\d+)(?:\\\\?_([A-Z]))?\\b`, 'gi');
+
+const MONEY_BEFORE = /(?:rs\.?|inr|₹|amount|amt|loan|salary|population|balance|worth|turnover|revenue|total|sum|price|cost|fee|premium)\W{0,3}$/i;
+
+/** The work behind find() and suspects(). */
+function scan(text, opts = {}) {
   const off = new Set(opts.off || []);       // groups switched off
   const keep = new Set((opts.keep || []).map((s) => s.toLowerCase())); // values the person chose to show
+  // Hindi digits become 0-9 for matching. Same length, so positions still fit the original.
+  const norm = text.replace(/[०-९]/g, (d) => String(DEVA_DIGITS.indexOf(d)));
   const found = [];
-  const add = (start, end, type, rank, note = '') => {
+  const add = (start, end, type, rank, note = '', alias) => {
     if (end <= start) return;
     const value = text.slice(start, end);
-    if (!value.trim() || keep.has(value.toLowerCase())) return;
+    if (!/[\p{L}\p{N}]/u.test(value) || value.includes('§') || keep.has(value.toLowerCase())) return;
     if (off.has(TYPES[type][0])) return;
-    found.push({ start, end, type, rank, value, note });
+    found.push({ start, end, type, rank, value, note, alias });
   };
-  const each = (re, fn) => { for (const m of text.matchAll(re)) fn(m, m.index); };
+  const each = (re, fn) => { for (const m of norm.matchAll(re)) fn(m, m.index); };
   /** Position of capture group `g` inside match `m` (the last occurrence, since labels come first). */
   const at = (m, g) => m.index + m[0].lastIndexOf(m[g]);
+  const digitsOf = (s) => s.replace(/\D/g, '');
+  const before = (i, n = 24) => norm.slice(Math.max(0, i - n), i);
+
+  // Text that already looks like one of our placeholders is hidden too, so putting back stays exact.
+  each(new RegExp(`\\[\\s*(?:${TOKEN_WORDS})[ _-]?\\d+(?:[ _-]?[A-Z])?\\s*\\]`, 'gi'), (m, i) => add(i, i + m[0].length, 'custom', 30, 'looks like a placeholder'));
 
   // ── contact
-  each(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, (m, i) => add(i, i + m[0].length, 'email', 9));
-  each(new RegExp(`\\b[A-Za-z0-9._-]{2,}@(?:${UPI_HANDLES})\\b(?!\\.[A-Za-z])`, 'gi'), (m, i) => add(i, i + m[0].length, 'upi', 9, 'known UPI handle'));
-  each(/(?<![\dA-Za-z])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, (m, i) => add(i, i + m[0].length, 'phone', 6));
-
-  // ── government IDs
-  each(/(?<!\d)[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/g, (m, i) => {
-    if (verhoeff(m[0].replace(/\D/g, ''))) add(i, i + m[0].length, 'aadhaar', 10, 'check digit is correct');
+  each(/(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,4}\.[A-Za-z]{2,24}/g, (m, i) => add(i, i + m[0].length, 'email', 9));
+  each(new RegExp(`(?<![A-Za-z0-9._-])[A-Za-z0-9._-]{2,64}@(?:${UPI_HANDLES})\\b(?!\\.[A-Za-z])`, 'gi'), (m, i) => add(i, i + m[0].length, 'upi', 9, 'known UPI handle'));
+  each(/(?<![\w.\/-])(?:\+\d{1,3}[\s.-]?)?\(?\d{2,5}\)?(?:[\s.-]?\d{2,5}){0,4}(?![\w\/]|[.-]\d)/g, (m, i) => {
+    const d = digitsOf(m[0]);
+    const plus = m[0].startsWith('+');
+    const mobile = /^(?:91|0)?[6-9]\d{9}$/.test(d);
+    const landline = /^0[1-8]\d{9}$/.test(d) && /[\s.()-]/.test(m[0]);
+    const abroad = plus && d.length >= 10 && d.length <= 13;
+    if (!(mobile || landline || abroad)) return;
+    if (!plus && d.length === 10 && /^\d{4}[\s-]\d{4}[\s-]\d{2}$/.test(m[0])) return;
+    add(i, i + m[0].length, 'phone', mobile ? 6 : 5, mobile ? 'mobile number layout' : landline ? 'landline layout' : 'starts with a country code');
   });
+
+  // ── Aadhaar: the word "Aadhaar" in front wins; otherwise the check digit decides
+  each(/(?:aadhaar|aadhar|adhaar|adhar|uidai|uid|आधार)(?:\s*(?:card|no|number|num|संख्या|नंबर))?\.?\s*[:#\-–]?\s*((?:\d[\s-]{0,2}){11}\d)(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'aadhaar', 12, verhoeff(digitsOf(m[1])) ? 'follows the word "Aadhaar", check digit is correct' : 'follows the word "Aadhaar" (check digit does not match: possibly a typing mistake)'));
+  each(/(?<![\dXx*])(?:[Xx*]{4}[\s-]?){2}\d{4}(?!\d)/g, (m, i) => add(i, i + m[0].length, 'aadhaar', 9, 'masked Aadhaar: the last four digits still show'));
+  each(/(?:\bvid|virtual\s+id)\s*[:#\-–]?\s*((?:\d[\s-]?){15}\d)(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'aadhaar', 12, 'Aadhaar virtual ID'));
+  each(/(?<![\d-])[2-9]\d{3}([\s-]?)\d{4}\1\d{4}(?![\d-])/g, (m, i) => {
+    if (!verhoeff(digitsOf(m[0]))) return;
+    const refLike = /(?:ref|txn|utr|rrn|order|transaction|reference|receipt|invoice|bill|booking|ticket)\W*(?:no|id|number)?\W*$/i.test(before(i));
+    // Written 4-4-4 and passing the check is an Aadhaar. A bare 12-digit run also passes
+    // by chance one time in ten, so it is hidden as a plain long number.
+    if (m[1] && !refLike) add(i, i + m[0].length, 'aadhaar', 10, 'written like an Aadhaar and the check digit is correct');
+    else add(i, i + m[0].length, 'idnum', 3, 'twelve digits');
+  });
+
+  // ── other IDs
   each(/\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b/g, (m, i) => add(i, i + 10, 'pan', 9, 'PAN layout'));
+  each(/\bpan(?:\s*(?:card|no|number|num))?\.?\s*[:#\-–]?\s*([A-Za-z]{5}\s?\d{4}\s?[A-Za-z])(?![A-Za-z0-9])(?:\s*\/\s*([A-Za-z]{5}\s?\d{4}\s?[A-Za-z])(?![A-Za-z0-9]))?/gi, (m) => {
+    add(m.index + m[0].indexOf(m[1]), m.index + m[0].indexOf(m[1]) + m[1].length, 'pan', 10, 'follows the word "PAN"');
+    if (m[2]) add(at(m, 2), at(m, 2) + m[2].length, 'pan', 10, 'follows the word "PAN"');
+  });
   each(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g, (m, i) => { if (gstinValid(m[0])) add(i, i + 15, 'gstin', 11, 'check character is correct'); });
   each(/\b[A-Z]{3}\d{7}\b/g, (m, i) => add(i, i + 10, 'voter', 7, 'voter ID layout'));
-  each(/\b[A-Z]{2}[ -]?\d{1,2}[ -]?[A-Z]{1,3}[ -]?\d{4}\b/g, (m, i) => add(i, i + m[0].length, 'vehicle', 7, 'vehicle number layout'));
+  each(new RegExp(`(?<![A-Za-z0-9])(?:${RTO})[ -]?\\d{1,2}[A-Z]?[ -]?[A-Z]{1,3}[ -]?\\d{4}(?![A-Za-z0-9])`, 'gi'), (m, i) => {
+    if (/\d[ -]?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[ -]?\d{4}$/i.test(m[0])) return;
+    if (m[0] === m[0].toLowerCase() && !/[ -]/.test(m[0])) return;
+    add(i, i + m[0].length, 'vehicle', 7, 'vehicle number layout');
+  });
+  each(/(?<![A-Za-z0-9])\d{2}[ -]?BH[ -]?\d{4}[ -]?[A-Z]{1,2}(?![A-Za-z0-9])/g, (m, i) => add(i, i + m[0].length, 'vehicle', 7, 'BH-series vehicle number'));
+  each(new RegExp(`(?<![A-Za-z0-9])(?:${RTO})[- ]?\\d{2}[- ]?(?:19|20)\\d{9}(?!\\d)`, 'g'), (m, i) => add(i, i + m[0].length, 'idnum', 9, 'driving licence layout'));
+  each(/(?<![A-Za-z0-9])[A-Z][1-9]\d{6}(?![A-Za-z0-9])/g, (m, i) => add(i, i + m[0].length, 'idnum', 6, 'passport number layout'));
+  const idValue = (m, g) => { const v = m[g].replace(/[\/\-.]+$/, ''); if (digitsOf(v).length >= 3 && v.length >= 4) add(at(m, g), at(m, g) + v.length, 'idnum', 8, 'follows an ID label'); };
+  each(/(?<![A-Za-z])(?:uhid|mrn|mr\s?no|passport|uan|pf|esic?|policy|barcode|roll|enrol?lment|folio|crn|cif|ration\s+card|driving\s+licen[cs]e|licen[cs]e|dl|emp(?:loyee)?\s*(?:id|code|no)|staff\s*(?:id|no)|patient\s*(?:id|no)|customer\s*(?:id|no)|cust\s*id|member(?:ship)?\s*(?:id|no)|ip\s*no|op\s*no|ipd\s*no|opd\s*no|reg(?:istration|n)?\.?\s*no|claim\s*(?:id|no)|loan\s*(?:a\/c|account|no)|consumer\s*(?:id|no)|application\s*(?:id|no)|file\s*no|case\s*no|fir\s*no)\.?(?:\s*(?:no|number|num|id|code)\b\.?)?[ \t]*[:#\-–]?[ \t]*([A-Za-z0-9][A-Za-z0-9\/\-]{2,28}[A-Za-z0-9])/gi, (m) => idValue(m, 1));
 
   // ── money
-  each(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g, (m, i) => { if (luhn(m[0].replace(/\D/g, ''))) add(i, i + m[0].length, 'card', 8, 'check digit is correct'); });
+  each(/(?<![\d-])(?:\d[ -]?){12,18}\d(?![\d-])/g, (m, i) => { if (luhn(digitsOf(m[0]))) add(i, i + m[0].length, 'card', 8, 'check digit is correct'); });
   each(/\b[A-Z]{4}0[A-Z0-9]{6}\b/g, (m, i) => add(i, i + 11, 'ifsc', 8, 'IFSC layout'));
-  each(/(?:a\/c|acct?|account)(?:\s*(?:no|number|num))?\.?\s*[:#-]?\s*(\d[\d -]{7,20}\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'account', 9, 'follows the word "account"'));
+  each(/\bifsc(?:\s*code)?\.?\s*[:#\-–]?\s*([A-Za-z]{4}0[A-Za-z0-9]{6})(?![A-Za-z0-9])/gi, (m) => add(at(m, 1), at(m, 1) + 11, 'ifsc', 9, 'follows the word "IFSC"'));
+  each(/(?<![A-Za-z])(?:a\/c|acct?|account)\.?(?:\s*(?:no|number|num)\b\.?)?\s*[:#\-–]?\s*([Xx*\d][Xx*\d -]{2,22}\d)(?!\d)/gi, (m) => { if (digitsOf(m[1]).length >= 4) add(at(m, 1), at(m, 1) + m[1].length, 'account', 9, 'follows the word "account"'); });
 
-  // ── anything else that is a long run of digits (IDs, reference numbers)
-  each(/(?<![\d.,])\d{9,}(?![\d.,]\d)/g, (m, i) => add(i, i + m[0].length, 'idnum', 2, 'nine or more digits'));
+  // ── anything else that is a long run of digits, unless it is money or a count
+  each(/(?<![\d.,])\d{9,}(?![\d.,]\d)/g, (m, i) => {
+    if (MONEY_BEFORE.test(before(i, 16)) || /^\s?(?:\/-|rupees|crore|lakh)/i.test(norm.slice(i + m[0].length, i + m[0].length + 8))) return;
+    add(i, i + m[0].length, 'idnum', 2, 'nine or more digits');
+  });
 
   // ── place
-  each(/(?:^|\n)[ \t]*(?:(?:residential|permanent|present|postal|home|office)\s+)?(?:address|addr|residence|residing\s+at|r\/o)[ \t]*[:\-–][ \t]*([^\n]{6,200})/gi, (m) => add(at(m, 1), at(m, 1) + m[1].trimEnd().length, 'address', 12, 'follows the word "address"'));
-  each(/(?:pin\s*code|pincode|pin|postal\s+code)\s*[:\-–]?\s*([1-9]\d{2}\s?\d{3})(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'pin', 7, 'follows the word "PIN"'));
-  each(/[A-Za-z]{3,}\s*[-–,]\s*([1-9]\d{5})(?!\d)/g, (m) => add(at(m, 1), at(m, 1) + 6, 'pin', 5, 'six digits after a place name'));
+  const addressTo = (start, firstEnd) => {
+    // Take in the next lines too while they still read like the rest of an address.
+    let end = firstEnd;
+    for (let n = 0; n < 3 && !/[1-9]\d{2}\s?\d{3}(?!\d)/.test(norm.slice(start, end)); n++) {
+      const nl = norm.indexOf('\n', end);
+      if (nl < 0 || norm.slice(end, nl).trim()) break;
+      const stop = norm.indexOf('\n', nl + 1);
+      const line = norm.slice(nl + 1, stop < 0 ? norm.length : stop);
+      if (!line.trim() || line.length > 70 || /^[ \t]*[\p{L}][\p{L} .\/']{1,26}(?::|\t| {3,})/u.test(line)) break;
+      end = nl + 1 + line.trimEnd().length;
+    }
+    add(start, end, 'address', 12, 'follows the word "address"');
+  };
+  const ADDR_LABEL = '(?:(?:residential|permanent|present|postal|home|office|correspondence|communication|current|mailing)\\s+)?(?:address|addr|residence|पता)';
+  each(new RegExp(`(?:^|\\n)[ \\t]*${ADDR_LABEL}[ \\t]*(?:[:\\-–]|\\t| {2,})[ \\t]*([^\\n]{6,200})`, 'gi'), (m) => addressTo(at(m, 1), at(m, 1) + m[1].trimEnd().length));
+  each(new RegExp(`(?:^|\\n)[ \\t]*${ADDR_LABEL}[ \\t]*[:\\-–]?[ \\t]*\\n[ \\t]*([^\\n]{6,120})`, 'gi'), (m) => addressTo(at(m, 1), at(m, 1) + m[1].trimEnd().length));
+  each(/(?<![A-Za-z])(?:residing\s+at|resident\s+of|r\/o|lives\s+at|living\s+at|staying\s+at|stays\s+at|situated\s+at|located\s+at)\s*[:\-–]?\s*([^\n]{6,160})/gi, (m) => {
+    const pin = m[1].match(/[1-9]\d{2}\s?\d{3}(?!\d)/);
+    const stop = m[1].search(/[.;](?:\s+[A-Z]|\s*$)/);
+    const len = pin ? pin.index + pin[0].length : stop > 0 ? stop : m[1].trimEnd().length;
+    add(at(m, 1), at(m, 1) + len, 'address', 12, 'follows "residing at" or similar');
+  });
+  each(/(?<![A-Za-z])((?:Flat|Apt|Apartment|H\.?[ ]?No\.?|House[ ]No\.?|Plot|Door[ ]No\.?|Shop|Room|Qtr|Quarter|#)[ ]?(?:No\.?[ ]?)?[\w\-\/]+,?[ ][^\n]{4,140}?[1-9]\d{2}[ ]?\d{3})(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'address', 11, 'starts like an address and ends in a PIN code'));
+  each(/(?:pin\s*code|pincode|pin|postal\s+code|पिन(?:\s*कोड)?)\s*[:\-–]?\s*([1-9]\d{2}\s?\d{3})(?!\d)/gi, (m) => add(at(m, 1), at(m, 1) + m[1].length, 'pin', 7, 'follows the word "PIN"'));
+  each(/(?<![\p{L}])[\p{L}]{3,40}\s*[-–,]\s*([1-9]\d{5})(?![\d.,]\d|\d)/gu, (m) => add(at(m, 1), at(m, 1) + 6, 'pin', 5, 'six digits after a place name'));
+  each(/(?<![A-Za-z])([A-Z][a-z]{2,})[ \t]+([1-9]\d{5})(?=\s*(?:[.,;)\n]|$))/g, (m) => { const w = m[1].toLowerCase(); if (PLACES.has(w) || !(NOT_NAME.has(w) || COMMON.has(w))) add(at(m, 2), at(m, 2) + 6, 'pin', 5, 'six digits after a place name'); });
+  each(/(?<![\u0900-\u097F])[\u0900-\u097F]{3,40}\s*[-–,]?\s*([1-9]\d{5})(?!\d)/g, (m) => add(at(m, 1), at(m, 1) + 6, 'pin', 5, 'six digits after a place name'));
 
   // ── dates of birth
-  each(new RegExp(`(?:d\\.?\\s?o\\.?\\s?b\\.?|date\\s+of\\s+birth|born\\s+on|birth\\s+date)\\s*[:\\-–]?\\s*(${DATE})`, 'gi'), (m) => add(at(m, 1), at(m, 1) + m[1].length, 'dob', 9, 'follows "date of birth"'));
+  each(new RegExp(`(?:d\\.?\\s?o\\.?\\s?b\\.?|date\\s+of\\s+birth|born(?:\\s+on)?|birth\\s*date|birthday|जन्म\\s*(?:तिथि|तारीख|दिनांक)|(?<![A-Za-z])b\\.)\\s*[:\\-–]?\\s*(${DATE})(?!\\d)`, 'gi'), (m) => add(at(m, 1), at(m, 1) + m[1].length, 'dob', 9, 'follows "date of birth"'));
 
-  // ── names: found by the words around them, then hidden everywhere they recur
-  const names = [];
-  const takeName = (raw, start, note) => {
-    let words = raw.split(/[ \t]+/);
-    let from = start;
-    while (words.length && (NOT_NAME.has(words[0].toLowerCase().replace(/\.$/, '')) || new RegExp(`^${TITLE}$`).test(words[0]))) { from += words[0].length + 1; words.shift(); }
-    const cut = words.findIndex((w) => NOT_NAME.has(w.toLowerCase().replace(/[.:]$/, '')));
-    if (cut >= 0) words = words.slice(0, cut);
-    while (words.length && words[words.length - 1].replace(/\./g, '').length < 2) words.pop();
-    if (!words.length) return;
-    const value = words.join(' ');
-    if (value.replace(/[^A-Za-z]/g, '').length < 3) return;
-    const real = text.indexOf(value, from);
-    if (real < 0 || real > from + 12) return;
+  // ── names
+  // Every run of capitalised words is weighed: is there a label, a title or a
+  // relation in front of it, or is one of its words a common Indian name?
+  const names = [];            // confirmed names, as written
+  const loose = [];            // capitalised runs with no evidence: shown as "check these"
+  const runs = [];
+  const T = "[A-Z][A-Za-z'’]*\\.?";
+  each(new RegExp(`(?<![A-Za-z'’])${T}(?:(?:[ \\t]|(?<=\\.))${T}){0,7}`, 'g'), (m) => {
+    const toks = [...m[0].matchAll(new RegExp(T, 'g'))].map((t) => ({ raw: t[0], start: m.index + t.index, w: bare(t[0]) }));
+    let run = [];
+    const flush = () => { if (run.length) runs.push(run); run = []; };
+    for (const t of toks) {
+      if (TAIL.has(t.w)) { run = []; continue; }           // "Shri Ram Hospital": the words before it are not a person
+      const initial = t.w.length === 1;
+      if (isStop(t.w) && !(initial && t.raw.endsWith('.')) && !(initial && run.length && !COMMON.has(t.w))) { flush(); continue; }
+      run.push(t);
+      // A full stop after a whole word ends the sentence, and the name with it.
+      if (t.raw.endsWith('.') && t.w.length > 2 && t.w !== 'mohd') flush();
+    }
+    flush();
+  });
+  const endOf = (t, last) => t.start + t.raw.length - (last && t.raw.endsWith('.') && t.w.length > 2 ? 1 : 0) - (/['’]s$/i.test(t.raw.replace(/\.$/, '')) ? 2 : 0);
+  const takeRun = (run, from, to, rank, note) => {
+    let a = from;
+    let b = Math.min(to, from + 4);
+    while (b > a && run[b].w.length < 2 && !run[b].raw.endsWith('.')) b--;
+    while (a < b && run[a].w.length < 2 && !run[a].raw.endsWith('.') && !isName(run[a + 1].w)) a++;
+    const start = run[a].start;
+    const end = endOf(run[b], true);
+    const value = text.slice(start, end);
+    if (value.replace(/[^A-Za-z]/g, '').length < 3) return false;
     names.push(value);
-    add(real, real + value.length, 'person', 10, note);
+    add(start, end, 'person', rank, note);
+    return true;
   };
-  const LABEL = "(?:patient(?:'s)?\\s+name|name\\s+of\\s+(?:the\\s+)?[a-z ]{3,24}|account\\s+holder(?:'s)?(?:\\s+name)?|customer\\s+name|full\\s+name|(?:father|mother|husband|spouse|guardian)(?:'s)?\\s+name|nominee(?:\\s+name)?|name|patient|tenant|landlord|lessor|lessee|owner|applicant|complainant|referred\\s+by|ref\\.?\\s*by|consultant|doctor|signed\\s+by|contact\\s+person)";
-  each(new RegExp(`(?:^|[\\n.;,|(]|\\s{2,})[ \\t]*${LABEL}[ \\t]*[:\\-–][ \\t]*((?:${TITLE}[ \\t]+)?${NAME})`, 'gi'), (m) => takeName(m[1], at(m, 1), 'follows a "name" label'));
-  each(new RegExp(`\\b${TITLE}[ \\t]+(${NAME})`, 'g'), (m) => takeName(m[1], at(m, 1), 'follows a title such as Mr or Dr'));
-  each(new RegExp(`\\b(?:[Mm]y name is|[Mm]yself|I,|[Tt]he undersigned,?)[ \\t]+((?:${TITLE}[ \\t]+)?${NAME})`, 'g'), (m) => takeName(m[1], at(m, 1), 'follows "my name is"'));
-  each(new RegExp(`\\bI am[ \\t]+((?:${TITLE}[ \\t]+)?${WORD}[ \\t]+${WORD}(?:[ \\t]+${WORD})?)`, 'g'), (m) => takeName(m[1], at(m, 1), 'follows "I am"'));
-  each(new RegExp(`\\b(?:S\\/o|D\\/o|W\\/o|C\\/o|son\\s+of|daughter\\s+of|wife\\s+of|husband\\s+of)[ \\t]+((?:${TITLE}[ \\t]+)?${NAME})`, 'gi'), (m) => takeName(m[1], at(m, 1), 'follows "son of" or similar'));
-  each(new RegExp(`(?:^|\\n)[ \\t]*(?:Dear|Hi|Hello|Respected|Namaste)[ \\t]+((?:${TITLE}[ \\t]+)?${NAME})`, 'g'), (m) => takeName(m[1], at(m, 1), 'follows a greeting'));
-  each(new RegExp(`(?:regards|sincerely|faithfully|thanking\\s+you|thanks|truly)[,.]?[ \\t]*\\n+[ \\t]*((?:${TITLE}[ \\t]+)?${NAME})[ \\t]*(?=\\n|$)`, 'gi'), (m) => takeName(m[1], at(m, 1), 'signs the letter'));
-
-  const known = new Map(); // lower-case surface -> note
-  for (const n of names) {
-    known.set(n.toLowerCase(), 'same name as above');
-    for (const part of n.split(' ')) if (part.replace(/\W/g, '').length >= 3 && !NOT_NAME.has(part.toLowerCase())) known.set(part.toLowerCase(), 'part of a name above');
+  const pending = [];
+  for (const run of runs) {
+    const s = run[0].start;
+    const e = run[run.length - 1].start + run[run.length - 1].raw.length;
+    let pre = norm.slice(Math.max(0, s - 90), s);
+    let note = '';
+    const titled = RX.title.test(pre);
+    if (titled) pre = pre.replace(RX.title, '');
+    const many = run.length >= 2;
+    const dict = run.findIndex((t) => isName(t.w));
+    if (RX.strong.test(pre) || RX.nextLine.test(pre)) note = 'follows a "name" label';
+    else if (RX.weak.test(pre) && (many || dict >= 0 || titled)) note = 'follows a label';
+    else if (RX.relation.test(pre)) note = 'follows "son of" or similar';
+    else if (RX.intro.test(pre) || (RX.iam.test(pre) && (many || dict >= 0))) note = 'follows "my name is"';
+    else if (RX.greeting.test(pre)) note = 'follows a greeting';
+    else if (RX.signoff.test(pre) && !norm.slice(e, (norm.indexOf('\n', e) + 1 || norm.length + 1) - 1).trim()) note = 'signs the letter';
+    else if (titled) note = 'follows a title such as Mr or Dr';
+    else if (RX.role.test(pre) || RX.one.test(pre)) note = 'follows a word such as "witness" or "nurse"';
+    else if (RX.honorific.test(norm.slice(e, e + 10))) note = 'followed by "ji", "bhai" or similar';
+    if (note) { takeRun(run, 0, run.length - 1, 10, note); continue; }
+    if (dict >= 0) {
+      // A known first name starts the name. A known surname pulls in the words before it.
+      const from = FIRST.has(run[dict].w) ? dict : Math.max(0, dict - 2);
+      takeRun(run, from, run.length - 1, 6, 'a common Indian name');
+      continue;
+    }
+    pending.push(run);
   }
-  for (const term of opts.extra || []) if (clean(term).length >= 2) known.set(clean(term).toLowerCase(), 'custom');
-  for (const [term, note] of [...known].sort((a, b) => b[0].length - a[0].length)) {
-    const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+');
-    each(new RegExp(`(?<![A-Za-z0-9])${esc}(?![A-Za-z0-9])`, 'gi'), (m, i) => {
-      if (note === 'custom') add(i, i + m[0].length, 'custom', 20, 'you chose to hide this');
-      else if (/[A-Z]/.test(m[0][0])) add(i, i + m[0].length, 'person', note === 'same name as above' ? 9 : 4, note);
-    });
+  // Lower-case names: after a label, or two known names side by side.
+  each(new RegExp(`(?:^|[\\n.;,|(]|\\s{2,}|\\t)[ \\t]*${STRONG_LABEL}[ \\t]*[:\\-–][ \\t]*([a-z]{2,}(?:[ ][a-z]{2,}){0,3})`, 'gi'), (m) => {
+    if (m[1] !== m[1].toLowerCase()) return;
+    let ws = m[1].split(' ');
+    const known = ws.findIndex((w) => !isName(w));
+    if (known !== 0) ws = known < 0 ? ws : ws.slice(0, known);
+    else if (/name/i.test(m[0].slice(0, m[0].length - m[1].length)) && !ws.slice(0, 2).some((w) => isStop(w) || w.length < 3)) ws = ws.slice(0, 2);
+    else return;
+    const value = ws.join(' ');
+    names.push(value);
+    add(at(m, 1), at(m, 1) + value.length, 'person', 10, 'follows a "name" label');
+  });
+  each(/(?<![A-Za-z])[a-z]{3,}(?:[ ][a-z]{3,})+(?![A-Za-z])/g, (m) => {
+    const ws = m[0].split(' ');
+    let pos = m.index;
+    for (let k = 0; k < ws.length; k++) {
+      if (FIRST.has(ws[k]) && k + 1 < ws.length && isName(ws[k + 1])) {
+        const value = `${ws[k]} ${ws[k + 1]}`;
+        names.push(value);
+        add(pos, pos + value.length, 'person', 5, 'two common Indian names together');
+        pos += value.length + 1; k += 1;
+      } else pos += ws[k].length + 1;
+    }
+  });
+  // Hindi: a name follows नाम, श्री and the like.
+  const HW = '[\\u0900-\\u0963\\u0970-\\u097F]+';
+  each(new RegExp(`(?:(?:नाम|श्रीमती|श्रीमान|श्री|सुश्री|कुमारी|डॉ\\.?|डा\\.?|पुत्र|पुत्री|पत्नी|पिता|माता|पति)[ \\t]*[:\\-–]?[ \\t]*)+(${HW}(?:[ \\t]${HW}){0,2})`, 'g'), (m) => {
+    const ws = m[1].split(/[ \t]/).filter((w) => !/^(?:का|की|के|नाम|है|हैं|और|से|को|ने|में|पर|जी)$/.test(w));
+    if (!ws.length) return;
+    const value = ws.join(' ');
+    const i = norm.indexOf(value, at(m, 1));
+    if (i < 0) return;
+    names.push(value);
+    add(i, i + value.length, 'person', 10, 'follows a Hindi name label');
+  });
+
+  // The same people again: whole names in any letter case and inside links, then single words.
+  const parts = new Map();
+  for (const n of names) {
+    const ws = n.split(/[\s.]+/).filter(Boolean);
+    const lower = n === n.toLowerCase();
+    for (const w of ws) if (w.replace(/[^\p{L}]/gu, '').length >= 3 && !isStop(w.toLowerCase())) parts.set(w.toLowerCase().replace(/['’]s$/, ''), lower || parts.get(w.toLowerCase()) === true);
+    if (ws.length >= 2) {
+      each(new RegExp(`(?<![\\p{L}\\p{M}])${ws.map(esc).join('[\\s._\\-]*')}(?![\\p{L}\\p{M}])`, 'giu'), (m, i) => {
+        const plain = /^[\p{L}\p{M}'’. \t]+$/u.test(m[0]);
+        add(i, i + m[0].length, 'person', plain ? 9 : 7, plain ? 'same name as above' : 'a name above, inside a link or handle', n);
+      });
+    }
+  }
+  for (const run of pending) {
+    const hit = run.findIndex((t) => parts.has(t.w));
+    if (hit >= 0) takeRun(run, 0, run.length - 1, 5, 'has a name found above');
+    else loose.push({ start: run[0].start, end: endOf(run[run.length - 1], true), size: run.length });
+  }
+  for (const [w, anyCase] of parts) {
+    if (/[\u0900-\u097F]/.test(w)) each(new RegExp(`(?<![\\p{L}\\p{M}])${esc(w)}(?![\\p{L}\\p{M}])`, 'gu'), (m, i) => add(i, i + m[0].length, 'person', 4, 'part of a name above'));
+    else if (anyCase) each(new RegExp(`(?<![A-Za-z])${esc(w)}(?![A-Za-z])`, 'g'), (m, i) => add(i, i + m[0].length, 'person', 4, 'part of a name above'));
+  }
+
+  for (const term of opts.extra || []) {
+    const t = clean(term);
+    if (t.length >= 2) each(new RegExp(`(?<![\\p{L}\\p{N}])${esc(t).replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), (m, i) => add(i, i + m[0].length, 'custom', 20, 'you chose to hide this'));
   }
 
   // Keep the strongest claim where two overlap, then the longer one.
   found.sort((a, b) => b.rank - a.rank || (b.end - b.start) - (a.end - a.start) || a.start - b.start);
   const taken = [];
   for (const s of found) if (!taken.some((x) => s.start < x.end && x.start < s.end)) taken.push(s);
-  return taken.sort((a, b) => a.start - b.start);
+  taken.sort((a, b) => a.start - b.start);
+  return { taken, loose, norm };
+}
+
+/** Every personal detail found in `text`, as non-overlapping spans in order. */
+export function find(text, opts = {}) {
+  return scan(text, opts).taken;
+}
+
+/**
+ * What Syahi did NOT hide but cannot rule out: capitalised words that may be a
+ * name, and codes that may be an ID. The person decides. Returns [{ value, kind, times }].
+ */
+export function suspects(text, opts = {}) {
+  const { taken, loose, norm } = scan(text, opts);
+  const free = (a, b) => !taken.some((x) => a < x.end && x.start < b);
+  const beside = (a, b) => taken.some((x) => x.type === 'person' && ((a >= x.end && a - x.end <= 2) || (x.start >= b && x.start - b <= 2)));
+  const keep = new Set((opts.keep || []).map((s) => s.toLowerCase()));
+  const out = new Map();
+  const put = (value, kind) => { if (keep.has(value.toLowerCase())) return; const o = out.get(value) || { value, kind, times: 0 }; o.times += 1; out.set(value, o); };
+  for (const r of loose) {
+    if (!free(r.start, r.end)) continue;
+    const value = text.slice(r.start, r.end);
+    if (value.replace(/[^A-Za-z]/g, '').length < 3) continue;
+    const lead = norm.slice(Math.max(0, r.start - 3), r.start);
+    const mid = /[a-z,(“"'][ \t]?$/.test(lead) && !/\n/.test(lead);
+    const shout = value === value.toUpperCase();
+    if (beside(r.start, r.end) || mid || (r.size >= 2 && !shout)) put(value, 'word');
+  }
+  for (const m of norm.matchAll(/(?<![A-Za-z0-9\/.-])[A-Za-z0-9]+(?:[\/-][A-Za-z0-9]+)*(?![A-Za-z0-9]|[\/.-][A-Za-z0-9])/g)) {
+    const v = m[0];
+    const digits = v.replace(/\D/g, '').length;
+    const letters = /[A-Za-z]/.test(v);
+    if (!free(m.index, m.index + v.length)) continue;
+    if (!letters && MONEY_BEFORE.test(norm.slice(Math.max(0, m.index - 16), m.index))) continue;
+    if (/^\d+-\d+$/.test(v) || /^\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}$/.test(v) || /^\d{4}-\d{2}-\d{2}$/.test(v)) continue;
+    if ((letters && digits >= 3 && v.length >= 5 && !/^\d+(?:st|nd|rd|th|mg|ml|kg|gm|cm|mm|km|hrs?|yrs?|am|pm|x)$/i.test(v)) || (!letters && digits >= 7)) put(text.slice(m.index, m.index + v.length), 'code');
+  }
+  return [...out.values()].slice(0, 30);
 }
 
 // ───────────────────────────── black out, and put back ───────────
@@ -212,13 +456,13 @@ export function mask(text, opts = {}) {
       const word = TYPES[s.type][1];
       let token;
       if (s.type === 'person') {
-        const low = clean(s.value).toLowerCase();
-        const mine = low.split(' ');
+        const mine = clean(s.alias ?? s.value).toLowerCase().split(/[\s.]+/).filter(Boolean);
         // Same person only if one spelling is wholly inside the other ("Kavya" in "Kavya Reddy").
-        // A shared surname alone is a relative, not the same person.
-        let who = people.find((p) => { const theirs = p.full.split(' '); return mine.every((w) => theirs.includes(w)) || theirs.every((w) => mine.includes(w)); });
-        if (!who) { who = { n: people.length + 1, full: low, forms: 0 }; people.push(who); }
-        if (mine.length > who.full.split(' ').length) who.full = low;
+        // A shared surname is a relative, and a lone word that fits two people is nobody for certain.
+        const fits = people.filter((p) => mine.every((w) => p.full.includes(w)) || p.full.every((w) => mine.includes(w)));
+        let who = fits.length === 1 || (fits.length > 1 && mine.length > 1) ? fits[0] : null;
+        if (!who) { who = { n: people.length + 1, full: mine, forms: 0 }; people.push(who); }
+        if (mine.length > who.full.length) who.full = mine;
         token = who.forms === 0 ? `[${word}_${who.n}]` : `[${word}_${who.n}_${String.fromCharCode(65 + Math.min(25, who.forms))}]`;
         who.forms += 1;
       } else {
@@ -238,32 +482,38 @@ export function mask(text, opts = {}) {
   return { safe, keys, spans };
 }
 
-const TOKEN_WORDS = [...new Set(Object.values(TYPES).map((t) => t[1]))].sort((a, b) => b.length - a.length).join('|');
-const TOKEN_RE = new RegExp(`\\[\\s*(${TOKEN_WORDS})[ _-]?(\\d+)(?:[ _-]?([A-Z]))?\\s*\\]|\\b(${TOKEN_WORDS})_(\\d+)(?:_([A-Z]))?\\b`, 'gi');
-
-/** Put the real values back into text that came from the AI. Returns { text, restored, unknown }. */
+/**
+ * Put the real values back into text that came from the AI.
+ * Returns { text, restored, unknown, spans }. `unknown` lists placeholders the
+ * AI wrote that are not in the key (changed beyond recognition, or invented).
+ */
 export function restore(answer, keys) {
   const table = new Map(keys.map((k) => [k.token.toUpperCase(), k.real]));
+  // "Person 1" and "PERSON 1" without brackets are read as [PERSON_1].
+  const input = String(answer).replace(/(?<![\[\w])(?:PERSON|Person) (\d+)(?![\d\]])/g, (m, n) => (table.has(`[PERSON_${n}]`) ? `[PERSON_${n}]` : m));
   let restored = 0;
   const unknown = new Set();
   const spans = [];
   let out = '';
   let last = 0;
-  for (const m of String(answer).matchAll(TOKEN_RE)) {
-    const word = (m[1] || m[4]).toUpperCase();
+  for (const m of input.matchAll(TOKEN_RE)) {
+    const word = (m[1] || m[4]).toUpperCase().replace(/\\/g, '').replace(/[ -]/g, '_').replace(/^VOTERID$/, 'VOTER_ID');
     const n = m[2] || m[5];
     const form = (m[3] || m[6] || '').toUpperCase();
-    const real = table.get(`[${word}_${n}${form ? `_${form}` : ''}]`) ?? (form ? undefined : undefined);
-    out += answer.slice(last, m.index);
+    const real = table.get(`[${word}_${n}${form ? `_${form}` : ''}]`);
+    out += input.slice(last, m.index);
     if (real === undefined) { unknown.add(m[0]); out += m[0]; }
     else { spans.push({ start: out.length, end: out.length + real.length }); out += real; restored += 1; }
     last = m.index + m[0].length;
   }
-  out += String(answer).slice(last);
+  out += input.slice(last);
+  // Anything else in square brackets that looks like a placeholder was made up by the AI.
+  const made = new RegExp(`\\[\\s*[A-Z][A-Z \\\\_-]{1,24}\\d+(?:[ _-]?[A-Z])?\\s*\\]|\\[\\s*(?:${TOKEN_WORDS}|NAME|PATIENT)\\s*\\]`, 'g');
+  for (const m of out.matchAll(made)) if (!spans.some((p) => m.index < p.end && p.start < m.index + m[0].length)) unknown.add(m[0]);
   return { text: out, restored, unknown: [...unknown], spans };
 }
 
-/** Details still readable in a safe copy. An empty list is the goal. */
+/** Details the detector can still find in a safe copy (after the person chose to show some). */
 export function leaks(safe, opts = {}) {
   return find(safe.replace(TOKEN_RE, ' § '), opts);
 }
@@ -276,31 +526,88 @@ export function tally(keys) {
 }
 
 // ───────────────────────────── checking the answer ───────────────
-// An AI can state a result that was never in your paper. Every number in the
-// answer is looked up in the paper; the ones that are not there are returned
-// so the page can mark them. "Not in your paper" is not the same as "wrong":
-// advice such as "within 7 days" is also a number the AI added.
+// An AI can state a result that was never in your paper, or put the right
+// number beside the wrong test. Two narrow checks, both on numbers only:
+//   added      a number that is nowhere in the paper (and is not plainly advice)
+//   misplaced  a number that is in the paper, but on a different line from the
+//              label the answer puts it next to
 
 const numbersIn = (text) => {
   const out = [];
   const blank = String(text).replace(TOKEN_RE, (m) => ' '.repeat(m.length));
   for (const m of blank.matchAll(/(?<![A-Za-z\d_])\d[\d,]*(?:\.\d+)?/g)) {
-    let raw = m[0].replace(/,+$/, '');
-    const value = String(Number(raw.replace(/,/g, '')));
-    out.push({ start: m.index, end: m.index + raw.length, raw, value });
+    const raw = m[0].replace(/,+$/, '');
+    out.push({ start: m.index, end: m.index + raw.length, raw, value: String(Number(raw.replace(/,/g, ''))) });
   }
   return out;
 };
 
-/** Numbers in `answer` that do not appear anywhere in `paper`. */
+const AFTER_NEUTRAL = /^(?:\s?%|\s?(?:percent|per\s?cent|hours?|hrs?|days?|weeks?|months?|years?|yrs?|minutes?|mins?|seconds?|times?|glass(?:es)?|cups?|litres?|liters?|steps?|servings?|tablets?|doses?)\b|(?:st|nd|rd|th|s)\b|\)(?:\s|$)|\*{1,2}[.)])/i;
+const BEFORE_NEUTRAL = /(?:\b(?:step|type|section|sec|article|clause|rule|point|option|part|page|para|paragraph|chapter|grade|stage|phase|level|covid|top|above|below|than|least|most|up\s+to|under|over|within|every|after|about|around|approximately|roughly|nearly)[\s\-.:]*|[-•*]\s*|\*\*)$/i;
+const STATED = /(?:\b(?:is|was|are|were|of|at|shows?|showed|reads?|measured|came\s+(?:back\s+)?(?:at|as)|level|value|result)|[:=(])\s*$/i;
+
+/** Numbers in `answer` that do not appear anywhere in `paper` and are not plainly advice or counting. */
 export function unsupportedNumbers(answer, paper) {
   const have = new Set(numbersIn(paper).map((n) => n.value));
   const text = String(answer);
   return numbersIn(text).filter((n) => {
     if (have.has(n.value)) return false;
-    // "1." or "2)" at the start of a line is a list marker, not a claim.
+    const pre = text.slice(Math.max(0, n.start - 24), n.start);
+    const post = text.slice(n.end, n.end + 12);
     const lineStart = text.lastIndexOf('\n', n.start - 1) + 1;
-    if (!text.slice(lineStart, n.start).trim() && /^[.)]\s/.test(text.slice(n.end, n.end + 2))) return false;
+    if (!text.slice(lineStart, n.start).replace(/[\s*#>-]/g, '') && /^\*{0,2}[.):]/.test(post)) return false; // list marker
+    if (AFTER_NEUTRAL.test(post) || BEFORE_NEUTRAL.test(pre)) return false;
+    const whole = /^\d+$/.test(n.raw);
+    if (whole && Number(n.raw) <= 10 && !STATED.test(pre)) return false; // "you have 2 abnormal results"
     return true;
   });
+}
+
+const NOT_LABEL = /^(?:on|at|in|the|to|by|my|i|we|of|for|from|and|or|if|is|as|an|a|rs|no|date|dated|ref|page|tel|ph|mob|mobile|phone|fax|pin|sr|s\.?\s?no)$/;
+
+/** Lines of the paper that read "label   number ...": label -> the numbers on that line. */
+function labelled(paper) {
+  const rows = [];
+  for (const line of String(paper).split('\n')) {
+    const m = line.match(/^[ \t|]*([A-Za-z][A-Za-z0-9 .()\/%-]{0,34}?)[ \t]*(?:[:|=]|\t| {2,}|[ ])[ \t]*(?=\d)/);
+    if (!m) continue;
+    const label = clean(m[1]).toLowerCase();
+    if (label.replace(/[^a-z]/g, '').length < 2 || label.split(' ').length > 4 || NOT_LABEL.test(label)) continue;
+    rows.push({ label, values: new Set(numbersIn(line.slice(m[0].length - 0)).map((n) => n.value)), line: clean(line) });
+  }
+  const names = new Map();
+  for (const r of rows) names.set(r.label, names.has(r.label) ? null : r);
+  // A long word that belongs to one label only ("ferritin") also stands for that label.
+  const seen = new Map();
+  for (const r of rows) for (const w of r.label.split(' ')) if (w.length >= 5) seen.set(w, seen.has(w) && seen.get(w) !== r ? null : r);
+  for (const [w, r] of seen) if (r && !names.has(w)) names.set(w, r);
+  return new Map([...names].filter(([, r]) => r));
+}
+
+/**
+ * Numbers that ARE in the paper, but the answer puts them next to a label whose
+ * own line does not have them ("HDL is 160" when 160 is on the LDL line).
+ * Returns [{ start, end, raw, label, line }].
+ */
+export function misplacedNumbers(answer, paper) {
+  const rows = labelled(paper);
+  if (!rows.size) return [];
+  const have = new Set(numbersIn(paper).map((n) => n.value));
+  const text = String(answer);
+  const low = text.toLowerCase();
+  const out = [];
+  for (const n of numbersIn(text)) {
+    if (!have.has(n.value) || n.raw.replace(/\D/g, '').length > 6) continue;
+    let from = Math.max(0, n.start - 90);
+    const cut = Math.max(low.lastIndexOf('\n', n.start - 1), low.lastIndexOf('. ', n.start - 1), low.lastIndexOf('; ', n.start - 1));
+    if (cut >= from) from = cut + 1;
+    const windowText = low.slice(from, n.start);
+    let best = null;
+    for (const [label, row] of rows) {
+      const m = [...windowText.matchAll(new RegExp(`(?<![a-z0-9])${esc(label)}(?![a-z0-9])`, 'g'))].pop();
+      if (m && (!best || m.index + label.length > best.at)) best = { at: m.index + label.length, row, label };
+    }
+    if (best && !best.row.values.has(n.value)) out.push({ start: n.start, end: n.end, raw: n.raw, label: best.label, line: best.row.line });
+  }
+  return out;
 }
