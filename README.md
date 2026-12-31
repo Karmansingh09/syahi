@@ -1,0 +1,65 @@
+# Syahi (स्याही, "ink")
+
+**Black out your details before the AI reads your papers. Get them back in the answer.**
+Live: https://karmansingh09.github.io/syahi/
+
+People paste lab reports, bank letters and agreements into AI chatbots, with their name, phone number, Aadhaar and account number inside. Syahi inks those out first, shows you exactly what the AI will see, and puts the real values back into the AI's answer on your own device. The AI never sees them.
+
+![Syahi](docs/top.png)
+
+## Try it in one minute
+
+1. Open the [live site](https://karmansingh09.github.io/syahi/). A sample blood report is loaded: **10 details stay with you, 0 reach the AI.**
+2. Left sheet: your paper, with each detail highlighted. Right sheet: the same paper with those places inked out as `[PERSON_1]`, `[PHONE_1]`, `[AADHAAR_1]`.
+3. Step 2: press **Copy question + safe copy** and paste it into any AI assistant.
+4. Step 3: paste the AI's answer (or press **Use a sample answer**). On the right you read it with the real names back.
+
+Try the other samples, switch a group off, or black out any word yourself.
+
+![Two sheets](docs/desk.png)
+![The answer with details restored](docs/answer.png)
+
+## What is inside
+
+| | |
+| --- | --- |
+| Check digits, not guesses | A 12-digit number is called an Aadhaar only if its Verhoeff check digit is right. Cards are checked with Luhn, GST numbers with their mod-36 check character. |
+| Indian papers | PAN, IFSC, UPI IDs (by known handles), voter ID, vehicle numbers, PIN codes, bank accounts, phone numbers, email, date of birth, addresses. |
+| Names | Found from the words around them ("Patient Name:", "S/o", "Shri", "Dear", a sign-off), then hidden everywhere they recur. |
+| One person stays one person | The same value always gets the same placeholder. Another spelling of person 1 becomes `[PERSON_1_B]`, so the original text can be rebuilt exactly. A relative with the same surname is a different person. |
+| Putting it back | Placeholders in the AI's answer are replaced with the real values, even if the AI wrote `[Person 1]` or `PERSON_1`. Placeholders the AI invented are reported. |
+| A second look | After inking, Syahi scans the safe copy again from scratch and counts anything personal still readable. |
+| Your choices | Switch a group off, show one value to the AI, or black out any word. |
+
+## How it is built
+
+No server, no account, no storage, no build step. `site/` is plain HTML, CSS and JavaScript modules.
+
+- `site/lib/syahi.js`: `find`, `mask`, `restore`, `leaks`, and the three checksum functions. Plain text in, plain text out.
+- `site/lib/samples.js`: three invented papers whose ID numbers are generated with correct check digits.
+- `site/app.js`: the page. The list of real values lives in this tab's memory only.
+
+The page's content security policy forbids every network request except loading its own files (`default-src 'none'`, no `connect-src`), so the browser itself blocks the page from sending your text anywhere.
+
+```sh
+git clone https://github.com/Karmansingh09/syahi && cd syahi
+npm test        # 14 tests, no dependencies
+npm run serve   # http://localhost:4176
+```
+
+## Real and stand-in
+
+- **Real:** detection, check-digit maths, inking out and putting back, all in the browser, covered by tests. Every sample paper round-trips exactly and leaves nothing that the detector can still find.
+- **Stand-in:** the sample papers are about invented people, and the sample answers were written by hand, not by an AI. Syahi does not call an AI; you carry the safe copy to the assistant of your choice.
+
+## What it cannot do
+
+- It can miss a name. Names are found from context, so a nickname in the middle of a sentence can slip through. You see the copy first and can black out any word.
+- What is left can still point to a person: a rare illness, an employer, an exact date.
+- It reads text, not scans or photos.
+- It does not make an AI's advice correct.
+- Nobody has audited it.
+
+Tools that remove personal data from text exist (Microsoft Presidio is a well-known one). Syahi is the small in-browser version for Indian papers, with the answer restored afterwards.
+
+Built for hack-mas 2026. MIT licence. Fonts: Atkinson Hyperlegible, IBM Plex Mono, Noto Sans Devanagari (SIL Open Font License).
