@@ -18,10 +18,12 @@
 
   <main>
     <section class="hero" aria-labelledby="h1">
-      <h1 id="h1">Black out <span class="ink-word">your details</span> before the AI reads your papers.</h1>
+      <h1 id="h1"><span class="h-line">Black out</span> <span class="ink-word" id="rot" aria-hidden="true">your details</span><span class="sr">your details</span> <span class="h-line">before the AI reads your papers.</span></h1>
       <p class="lead">People paste lab reports, bank letters and agreements into AI chatbots, with their name, phone, Aadhaar and account number inside. Syahi inks those out first, and puts them back in the answer. The AI never sees them.</p>
       <p class="tally" id="tally" role="status"><b id="n-hidden">0</b> <span>details stay with you</span> <i aria-hidden="true">·</i> <b id="n-leak" class="zero">0</b> <span>reach the AI</span></p>
     </section>
+
+    <div class="ticker" aria-hidden="true"><div class="ticker-run" id="ticker"></div></div>
 
     <section class="step" aria-labelledby="s1">
       <div class="step-head">
@@ -30,7 +32,7 @@
         <div class="chips" id="samples" role="group" aria-label="Sample papers"></div>
       </div>
 
-      <div class="desk">
+      <div class="desk desk-flow">
         <div class="sheet-wrap">
           <p class="sheet-title">What you have <button type="button" class="link" id="edit">Paste your own</button></p>
           <div class="sheet" id="source" tabindex="0" aria-label="Your paper, with personal details highlighted"></div>
@@ -40,6 +42,7 @@
         <div class="sheet-wrap">
           <p class="sheet-title">What the AI will see</p>
           <div class="sheet sheet-safe" id="safe" tabindex="0" aria-label="The safe copy, with personal details blacked out"></div>
+          <span class="stamp" id="stamp-safe" aria-hidden="true" hidden></span>
           <p class="sheet-foot" id="safe-note">Read it before you send it.</p>
         </div>
       </div>
@@ -99,15 +102,16 @@
         <div class="sheet-wrap">
           <p class="sheet-title">What you read <button type="button" class="link" id="copy-back" hidden>Copy</button></p>
           <div class="sheet" id="back" tabindex="0" aria-label="The answer with your real details put back"></div>
+          <span class="stamp" id="stamp-back" aria-hidden="true" hidden></span>
           <p class="sheet-foot" id="back-note" role="status">Your details are put back here, on your device.</p>
         </div>
       </div>
       <p class="check" id="check-note" role="status" hidden></p>
     </section>
 
-    <section id="how" class="prose" aria-labelledby="how-h">
+    <section id="how" class="prose dark" aria-labelledby="how-h">
       <h2 id="how-h">How it works</h2>
-      <ul class="facts">
+      <ul class="facts cards">
         <li><b>It checks numbers, it does not just guess.</b> A 12-digit number is called an Aadhaar only if its last digit is the correct check digit (the Verhoeff method). Card numbers and GST numbers are checked the same way with their own methods.</li>
         <li><b>It knows Indian papers.</b> PAN, IFSC, UPI IDs, voter ID, vehicle numbers, PIN codes, bank accounts, phone numbers, and names after words like "Patient Name", "S/o", "Shri" or "Dear".</li>
         <li><b>One person stays one person.</b> The same name always becomes the same placeholder, so the AI can still follow who did what.</li>
@@ -116,7 +120,7 @@
         <li><b>You can prove it.</b> Turn off your internet after the page loads. Everything still works.</li>
       </ul>
       <h3>Real and stand-in in this demo</h3>
-      <ul class="facts">
+      <ul class="facts pair">
         <li><b>Real:</b> the detection, the check-digit maths, the blacking out and the putting back, the check of the answer's numbers and the password lock, all running in your browser, covered by automated tests.</li>
         <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us, one of them with a mistake put in on purpose. Syahi does not call any AI itself; you carry the safe copy to the AI of your choice.</li>
       </ul>

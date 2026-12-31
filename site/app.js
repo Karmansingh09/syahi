@@ -3,6 +3,7 @@ import { lock, unlock } from './lib/vault.js';
 import { SAMPLES } from './lib/samples.js';
 
 const $ = (s, r = document) => r.querySelector(s);
+const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function el(tag, props = {}, ...kids) {
   const node = document.createElement(tag);
@@ -47,10 +48,30 @@ function paint(box, text, spans, wrap) {
   box.replaceChildren(...out);
 }
 
+/** Count a figure up or down to its new value. */
 function bump(node, value) {
-  if (node.textContent === String(value)) return;
-  node.textContent = String(value);
+  const from = Number(node.dataset.v ?? node.textContent) || 0;
+  node.dataset.v = String(value);
+  if (!MOTION || from === value) { node.textContent = String(value); return; }
+  const began = performance.now();
+  const step = (now) => {
+    if (node.dataset.v !== String(value)) return; // a newer value took over
+    const p = Math.min(1, (now - began) / 380);
+    node.textContent = String(Math.round(from + (value - from) * (1 - (1 - p) ** 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
   node.classList.remove('is-bump'); void node.offsetWidth; node.classList.add('is-bump');
+}
+
+/** A rubber stamp on a sheet. `mark` is [words, 'ok' | 'bad'] or null. */
+function stamp(node, mark, replay) {
+  if (!mark) { node.hidden = true; node.dataset.kind = ''; return; }
+  const changed = node.hidden || node.dataset.kind !== mark[1];
+  node.hidden = false;
+  node.textContent = mark[0];
+  node.dataset.kind = mark[1];
+  if (changed || replay) { node.classList.remove('is-hit'); void node.offsetWidth; node.classList.add('is-hit'); }
 }
 
 function draw() {
@@ -58,7 +79,7 @@ function draw() {
   const result = mask(text, opts());
   state.result = result;
 
-  paint($('#source'), text, result.spans, (s) => el('mark', { 'data-g': TYPES[s.type][0], title: `${TYPES[s.type][2]}: ${s.note}`, text: s.value }));
+  paint($('#source'), text, result.spans, (s) => el('mark', { 'data-g': TYPES[s.type][0], 'data-t': s.token, title: `${TYPES[s.type][2]}: ${s.note}`, text: s.value }));
 
   // The safe copy is rebuilt from the same spans so both sheets line up.
   const safeSpans = [];
@@ -68,11 +89,13 @@ function draw() {
     safeSpans.push({ start, end: start + s.token.length, token: s.token, group: TYPES[s.type][0], name: TYPES[s.type][2] });
     shift += s.token.length - (s.end - s.start);
   }
-  paint($('#safe'), result.safe, safeSpans, (s) => el('span', { class: 'ink', 'data-g': s.group, title: `${s.name}, hidden`, text: s.token }));
+  paint($('#safe'), result.safe, safeSpans, (s) => el('span', { class: 'ink', 'data-g': s.group, 'data-t': s.token, title: `${s.name}, hidden`, text: s.token }));
 
   // Count again from scratch: what would a fresh look at the safe copy still find?
   const everything = mask(text, { extra: state.extra });
   const left = leaks(result.safe, { extra: state.extra }).length;
+  if (state.fresh && text.trim()) { const sheet = $('#source'); sheet.classList.remove('is-scan'); void sheet.offsetWidth; sheet.classList.add('is-scan'); }
+  stamp($('#stamp-safe'), !text.trim() ? null : left ? ['Details showing', 'bad'] : ['Safe to send', 'ok'], state.fresh);
   bump($('#n-hidden'), result.keys.length);
   bump($('#n-leak'), left);
   $('#n-leak').className = left ? 'bad' : 'zero';
@@ -118,6 +141,7 @@ function drawAnswer() {
     note.textContent = state.opened ? `Using a saved key with ${state.opened.length} values.` : 'Your details are put back here, on your device.';
     $('#copy-back').hidden = true;
     check.hidden = true;
+    stamp($('#stamp-back'), null);
     return;
   }
   const r = restore(answer, state.opened ?? state.result.keys);
@@ -131,6 +155,7 @@ function drawAnswer() {
   paint(box, r.text, spans, (p) => el('span', { class: p.kind, title: p.kind === 'odd' ? 'This number is not in your paper' : null, text: r.text.slice(p.start, p.end) }));
   state.fresh = keepFresh;
   $('#copy-back').hidden = false;
+  stamp($('#stamp-back'), odd.length ? ['Check the numbers', 'bad'] : r.restored ? ['Details back', 'ok'] : null, true);
   note.textContent = r.unknown.length
     ? `${r.restored} put back. ${r.unknown.length} placeholder${r.unknown.length === 1 ? '' : 's'} not in your key: ${r.unknown.slice(0, 4).join(', ')}. The AI may have invented ${r.unknown.length === 1 ? 'it' : 'them'}.`
     : r.restored ? `${r.restored} detail${r.restored === 1 ? '' : 's'} put back, on your device. The AI never saw ${r.restored === 1 ? 'it' : 'them'}.` : 'This answer has no placeholders in it.';
@@ -282,6 +307,49 @@ function init() {
   });
 
   $('#copy-back').addEventListener('click', () => copyText(restore($('#answer').value, state.opened ?? state.result.keys).text, $('#back-note'), 'Copied, with your real details in it.'));
+
+  // Point at a detail on one sheet and its twin on the other sheet lights up.
+  const light = (token) => { for (const n of document.querySelectorAll('.desk [data-t]')) n.classList.toggle('is-lit', n.dataset.t === token); };
+  const twin = (e) => {
+    const hit = e.target.closest?.('.desk [data-t]');
+    light(hit?.dataset.t ?? null);
+    if (!hit) return;
+    const other = hit.closest('#source') ? $('#safe') : $('#source');
+    const match = [...other.querySelectorAll('[data-t]')].find((n) => n.dataset.t === hit.dataset.t);
+    if (!match) return;
+    const gap = match.getBoundingClientRect().top - other.getBoundingClientRect().top;
+    if (gap < 8 || gap > other.clientHeight - 40) other.scrollBy({ top: gap - other.clientHeight / 2, behavior: MOTION ? 'smooth' : 'auto' });
+  };
+  document.addEventListener('mouseover', twin);
+
+  // The band of details turning into placeholders.
+  const pairs = [['name', 'PERSON_1'], ['phone', 'PHONE_1'], ['Aadhaar', 'AADHAAR_1'], ['PAN', 'PAN_1'], ['bank account', 'ACCOUNT_1'], ['UPI ID', 'UPI_1'], ['address', 'ADDRESS_1'], ['email', 'EMAIL_1'], ['date of birth', 'DOB_1']];
+  const run = () => pairs.map(([word, token]) => el('span', { class: 'tick' }, el('s', { text: word }), el('i', { text: '→' }), el('b', { text: `[${token}]` })));
+  $('#ticker').replaceChildren(...run(), ...run());
+
+  // The headline writes a detail, then inks it out, again and again.
+  if (MOTION) {
+    document.documentElement.classList.add('motion');
+    const rot = $('#rot');
+    const words = ['your name', 'your Aadhaar', 'your phone', 'your address', 'your bank account', 'your details'];
+    let at = 0;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      for (;;) {
+        rot.textContent = words[at % words.length];
+        rot.classList.remove('is-out');
+        await wait(1300);
+        rot.classList.add('is-inked');
+        await wait(1250);
+        at += 1;
+        rot.textContent = words[at % words.length];
+        rot.classList.add('is-out'); rot.classList.remove('is-inked');
+        await wait(500);
+      }
+    })();
+    const seen = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { e.target.classList.add('is-in'); seen.unobserve(e.target); } }, { threshold: 0.08 });
+    for (const n of document.querySelectorAll('.step, .prose')) seen.observe(n);
+  }
 
   load(SAMPLES[0].text, SAMPLES[0]);
 }

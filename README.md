@@ -17,7 +17,6 @@ People paste lab reports, bank letters and agreements into AI chatbots, with the
 Try the other samples, switch a group off, or black out any word yourself.
 
 ![Two sheets](docs/desk.png)
-![The answer with details restored](docs/answer.png)
 ![A made-up result is caught](docs/caught.png)
 
 ## What is inside
