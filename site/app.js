@@ -1,0 +1,242 @@
+import { mask, restore, leaks, tally, GROUPS, TYPES } from './lib/syahi.js';
+import { SAMPLES } from './lib/samples.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid) node.append(kid);
+  return node;
+}
+
+// The real values live here, in memory, and nowhere else.
+const state = {
+  text: '',
+  sampleId: null,
+  off: new Set(),   // groups the person switched off
+  extra: [],        // words the person chose to hide
+  keep: [],         // values the person chose to show
+  result: { safe: '', keys: [], spans: [] },
+  fresh: true,      // play the ink animation on the next draw
+};
+const opts = () => ({ off: [...state.off], extra: state.extra, keep: state.keep });
+
+// ───────────────────────────── drawing ───────────────────────────
+
+/** Fill `box` with text, wrapping each span in whatever `wrap` returns. */
+function paint(box, text, spans, wrap) {
+  const out = [];
+  let at = 0;
+  spans.forEach((s, k) => {
+    if (s.start > at) out.push(text.slice(at, s.start));
+    const node = wrap(s, k);
+    if (state.fresh) { node.classList.add('is-new'); node.style.setProperty('--k', String(Math.min(k, 40))); }
+    out.push(node);
+    at = s.end;
+  });
+  if (at < text.length) out.push(text.slice(at));
+  box.replaceChildren(...out);
+}
+
+function bump(node, value) {
+  if (node.textContent === String(value)) return;
+  node.textContent = String(value);
+  node.classList.remove('is-bump'); void node.offsetWidth; node.classList.add('is-bump');
+}
+
+function draw() {
+  const { text } = state;
+  const result = mask(text, opts());
+  state.result = result;
+
+  paint($('#source'), text, result.spans, (s) => el('mark', { 'data-g': TYPES[s.type][0], title: `${TYPES[s.type][2]}: ${s.note}`, text: s.value }));
+
+  // The safe copy is rebuilt from the same spans so both sheets line up.
+  const safeSpans = [];
+  let shift = 0;
+  for (const s of result.spans) {
+    const start = s.start + shift;
+    safeSpans.push({ start, end: start + s.token.length, token: s.token, group: TYPES[s.type][0], name: TYPES[s.type][2] });
+    shift += s.token.length - (s.end - s.start);
+  }
+  paint($('#safe'), result.safe, safeSpans, (s) => el('span', { class: 'ink', 'data-g': s.group, title: `${s.name}, hidden`, text: s.token }));
+
+  // Count again from scratch: what would a fresh look at the safe copy still find?
+  const everything = mask(text, { extra: state.extra });
+  const left = leaks(result.safe, { extra: state.extra }).length;
+  bump($('#n-hidden'), result.keys.length);
+  bump($('#n-leak'), left);
+  $('#n-leak').className = left ? 'bad' : 'zero';
+  const note = $('#safe-note');
+  note.classList.toggle('is-bad', left > 0);
+  note.textContent = !text.trim() ? 'Nothing to send yet.'
+    : left ? `${left} personal detail${left === 1 ? ' is' : 's are'} still readable, because you chose to show ${left === 1 ? 'it' : 'them'}.`
+      : result.keys.length ? 'Read it before you send it. Nothing personal that Syahi knows of is left.' : 'Syahi found nothing personal here. Read it yourself before you send it.';
+
+  // Group switches, with how many details each holds.
+  const all = tally(everything.keys);
+  $('#groups').replaceChildren(...Object.entries(GROUPS).filter(([g]) => g !== 'custom' || all.custom).map(([g, name]) => {
+    const on = !state.off.has(g);
+    return el('label', { class: `group${on ? '' : ' is-off'}`, 'data-g': g },
+      el('input', { type: 'checkbox', checked: on, onchange: (e) => { if (e.target.checked) state.off.delete(g); else state.off.add(g); draw(); } }),
+      name, el('small', { text: String(all[g] || 0) }));
+  }));
+
+  // The key.
+  $('#key-count').textContent = String(result.keys.length);
+  $('#keys').replaceChildren(...result.keys.map((k) => el('tr', {},
+    el('td', {}, el('span', { class: 'ink', 'data-g': k.group, text: k.token })),
+    el('td', { text: k.real }),
+    el('td', { text: `${TYPES[k.type][2]}: ${k.note}${k.times > 1 ? ` (${k.times} times)` : ''}` }),
+    el('td', {}, el('button', { type: 'button', class: 'link', text: 'Show it to the AI', onclick: () => {
+      if (k.type === 'custom') state.extra = state.extra.filter((x) => x.toLowerCase() !== k.real.toLowerCase());
+      else state.keep.push(k.real);
+      draw();
+    } })))));
+
+  state.fresh = false;
+  drawAnswer();
+}
+
+function drawAnswer() {
+  const answer = $('#answer').value;
+  const box = $('#back');
+  const note = $('#back-note');
+  if (!answer.trim()) {
+    box.replaceChildren();
+    box.dataset.empty = 'The answer appears here, with your real details back in place.';
+    note.textContent = 'Your details are put back here, on your device.';
+    $('#copy-back').hidden = true;
+    return;
+  }
+  const r = restore(answer, state.result.keys);
+  const keepFresh = state.fresh;
+  state.fresh = true;
+  paint(box, r.text, r.spans, (s) => el('span', { class: 'back', text: r.text.slice(s.start, s.end) }));
+  state.fresh = keepFresh;
+  $('#copy-back').hidden = false;
+  note.textContent = r.unknown.length
+    ? `${r.restored} put back. ${r.unknown.length} placeholder${r.unknown.length === 1 ? '' : 's'} not in your key: ${r.unknown.slice(0, 4).join(', ')}. The AI may have invented ${r.unknown.length === 1 ? 'it' : 'them'}.`
+    : r.restored ? `${r.restored} detail${r.restored === 1 ? '' : 's'} put back, on your device. The AI never saw ${r.restored === 1 ? 'it' : 'them'}.` : 'This answer has no placeholders in it.';
+}
+
+// ───────────────────────────── actions ───────────────────────────
+
+function load(text, sample = null) {
+  state.text = text;
+  state.sampleId = sample?.id ?? null;
+  state.keep = [];
+  state.extra = [];
+  state.fresh = true;
+  $('#input').value = text;
+  $('#answer').value = '';
+  if (sample) $('#ask').value = sample.ask;
+  for (const c of document.querySelectorAll('#samples .chip')) c.setAttribute('aria-pressed', String(c.dataset.id === state.sampleId));
+  $('#sample-answer').hidden = !sample;
+  $('#answer-note').textContent = sample ? 'The sample answer was written by us for the demo, not by an AI.' : 'Paste what the AI wrote, placeholders and all.';
+  draw();
+}
+
+function setEditing(on) {
+  $('#input').hidden = !on;
+  $('#source').hidden = on;
+  $('#done').hidden = !on;
+  $('#edit').textContent = on ? 'Clear' : 'Paste your own';
+  if (on) $('#input').focus();
+}
+
+const message = (safe, ask) => `${ask.trim() || 'Please help me with the text below.'}
+
+Words in square brackets such as [PERSON_1] or [PHONE_1] are placeholders for private details. Keep them exactly as written in your answer.
+
+---
+${safe}
+---`;
+
+async function copyText(text, status, done) {
+  try { await navigator.clipboard.writeText(text); status.textContent = done; }
+  catch { status.textContent = 'Copying is blocked in this browser. Use the download button instead.'; }
+}
+
+function saveText(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function hideWord(word) {
+  const w = word.replace(/\s+/g, ' ').trim();
+  if (w.length < 2 || w.length > 80) return false;
+  state.keep = state.keep.filter((k) => k.toLowerCase() !== w.toLowerCase());
+  if (!state.extra.some((x) => x.toLowerCase() === w.toLowerCase())) state.extra.push(w);
+  state.fresh = true;
+  draw();
+  return true;
+}
+
+function init() {
+  $('#samples').replaceChildren(...SAMPLES.map((s) => el('button', { type: 'button', class: 'chip', 'data-id': s.id, 'aria-pressed': 'false', text: s.name, onclick: () => { setEditing(false); load(s.text, s); } })));
+
+  $('#edit').addEventListener('click', () => {
+    if (!$('#input').hidden || state.sampleId) load('', null);
+    setEditing(true);
+  });
+  $('#done').addEventListener('click', () => setEditing(false));
+  let wait = null;
+  $('#input').addEventListener('input', (e) => {
+    state.text = e.target.value;
+    state.sampleId = null;
+    clearTimeout(wait);
+    wait = setTimeout(() => { state.fresh = true; draw(); }, 180);
+  });
+  $('#file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) { $('#safe-note').textContent = 'That file is over 2 MB. Paste the part you need instead.'; return; }
+    setEditing(false);
+    load(await file.text(), null);
+  });
+
+  $('#extra-add').addEventListener('click', () => { if (hideWord($('#extra').value)) $('#extra').value = ''; });
+  $('#extra').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#extra-add').click(); } });
+
+  // Select text on the left sheet, and a button offers to black it out.
+  const float = $('#sel-hide');
+  const offer = () => {
+    const sel = document.getSelection();
+    const picked = sel && !sel.isCollapsed && $('#source').contains(sel.anchorNode) && $('#source').contains(sel.focusNode) ? sel.toString() : '';
+    if (picked.trim().length < 2 || picked.length > 80 || picked.includes('\n')) { float.hidden = true; return; }
+    const box = sel.getRangeAt(0).getBoundingClientRect();
+    float.hidden = false;
+    float.style.left = `${Math.max(8, box.left + scrollX)}px`;
+    float.style.top = `${box.bottom + scrollY + 6}px`;
+    float.dataset.word = picked;
+  };
+  document.addEventListener('selectionchange', () => setTimeout(offer, 0));
+  float.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+  float.addEventListener('click', () => { hideWord(float.dataset.word || ''); float.hidden = true; document.getSelection()?.removeAllRanges(); });
+
+  $('#copy').addEventListener('click', () => copyText(message(state.result.safe, $('#ask').value), $('#copy-status'), 'Copied. Paste it into your AI, then bring its answer to step 3.'));
+  $('#save').addEventListener('click', () => saveText(message(state.result.safe, $('#ask').value), 'safe-copy.txt'));
+
+  $('#answer').addEventListener('input', drawAnswer);
+  $('#sample-answer').addEventListener('click', () => {
+    const sample = SAMPLES.find((s) => s.id === state.sampleId);
+    if (!sample) return;
+    $('#answer').value = sample.answer(state.result.keys);
+    drawAnswer();
+  });
+  $('#copy-back').addEventListener('click', () => copyText(restore($('#answer').value, state.result.keys).text, $('#back-note'), 'Copied, with your real details in it.'));
+
+  load(SAMPLES[0].text, SAMPLES[0]);
+}
+
+init();

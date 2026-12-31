@@ -16,23 +16,26 @@ export const SAMPLES = [
     text: `SUNRISE DIAGNOSTICS, PUNE
 Lab report
 
-Patient Name: Mrs. Ananya Deshmukh        Age: 34 Years    Sex: Female
-D.O.B: 14/03/1992                         UHID: 4471902265
-Mobile: +91 98200 14477                   Email: ananya.d92@example.com
+Patient Name: Mrs. Ananya Deshmukh
+Age: 34 Years   Sex: Female
+D.O.B: 14/03/1992
+UHID: 4471902265
+Mobile: +91 98200 14477
+Email: ananya.d92@example.com
 Address: Flat 302, Gulmohar Residency, Baner Road, Pune - 411045
 Aadhaar: ${aadhaar('49215306678')}
 Referred by: Dr. Rohan Kulkarni
-Collected: 28 Dec 2026                    Reported: 29 Dec 2026
+Collected: 28 Dec 2026   Reported: 29 Dec 2026
 
-TEST                      RESULT     UNIT        REFERENCE RANGE
-Haemoglobin               9.8        g/dL        12.0 - 15.0
-Total WBC count           7400       /cumm       4000 - 11000
-Platelet count            265000     /cumm       150000 - 410000
-Fasting blood glucose     118        mg/dL       70 - 100
-HbA1c                     6.1        %           below 5.7
-Vitamin B12               162        pg/mL       200 - 900
-TSH                       6.9        uIU/mL      0.4 - 4.0
-Serum ferritin            8          ng/mL       13 - 150
+TEST                 RESULT   NORMAL RANGE
+Haemoglobin          9.8      12.0 - 15.0 g/dL
+Total WBC count      7400     4000 - 11000 /cumm
+Platelet count       265000   150000 - 410000
+Fasting glucose      118      70 - 100 mg/dL
+HbA1c                6.1      below 5.7 %
+Vitamin B12          162      200 - 900 pg/mL
+TSH                  6.9      0.4 - 4.0 uIU/mL
+Serum ferritin       8        13 - 150 ng/mL
 
 Remarks: Ananya has reported tiredness for three months. Please correlate clinically.
 
