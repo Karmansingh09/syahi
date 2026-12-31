@@ -1,5 +1,7 @@
 # Syahi (स्याही, "ink")
 
+**Demo video (1:49):** https://youtu.be/b16IDhlEkKM
+
 **Black out your details before an AI reads your papers. Get them back in the answer. See what the AI got wrong.**
 Live: https://karmansingh09.github.io/syahi/
 
