@@ -1,5 +1,6 @@
 import { mask, restore, leaks, tally, unsupportedNumbers, GROUPS, TYPES } from './lib/syahi.js';
 import { lock, unlock } from './lib/vault.js';
+import { readFile } from './lib/files.js';
 import { SAMPLES } from './lib/samples.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -126,8 +127,25 @@ function draw() {
       draw();
     } })))));
 
+  drawOutbox();
   state.fresh = false;
   drawAnswer();
+}
+
+/** The exact message that will be copied, with its placeholders marked. */
+function drawOutbox() {
+  const text = state.text.trim() ? message(state.result.safe, $('#ask').value) : '';
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(/\[[A-Z]+_\d+(?:_[A-Z])?\]/g)) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push(el('span', { class: 'ink', text: m[0] }));
+    at = m.index + m[0].length;
+  }
+  out.push(text.slice(at));
+  $('#outbox').replaceChildren(...out);
+  const n = state.result.keys.length;
+  $('#outbox-stat').textContent = text ? `${text.length.toLocaleString('en-IN')} characters · ${n} detail${n === 1 ? '' : 's'} replaced` : 'nothing yet';
 }
 
 function drawAnswer() {
@@ -179,7 +197,7 @@ function load(text, sample = null) {
   $('#vault-status').textContent = '';
   $('#input').value = text;
   $('#answer').value = '';
-  if (sample) $('#ask').value = sample.ask;
+  if (sample) { $('#ask').value = sample.ask; $('#file-status').textContent = ''; $('#tray').classList.remove('is-done', 'is-bad'); }
   for (const c of document.querySelectorAll('#samples .chip')) c.setAttribute('aria-pressed', String(c.dataset.id === state.sampleId));
   $('#sample-answer').hidden = !sample;
   $('#sample-wrong').hidden = !sample?.wrong;
@@ -240,13 +258,55 @@ function init() {
     clearTimeout(wait);
     wait = setTimeout(() => { state.fresh = true; draw(); }, 180);
   });
-  $('#file').addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2_000_000) { $('#safe-note').textContent = 'That file is over 2 MB. Paste the part you need instead.'; return; }
-    setEditing(false);
-    load(await file.text(), null);
+  // A document from the device: chosen, or dropped anywhere on the page.
+  const tray = $('#tray');
+  const openFile = async (file) => {
+    const status = $('#file-status');
+    tray.classList.remove('is-done', 'is-bad');
+    tray.classList.add('is-busy');
+    status.textContent = `Reading ${file.name} on this device…`;
+    try {
+      const got = await readFile(file);
+      setEditing(false);
+      if (SAMPLES.some((x) => x.ask === $('#ask').value) || !$('#ask').value.trim()) $('#ask').value = 'Explain this document to me in simple words. What should I do next?';
+      load(got.text, null);
+      tray.classList.add('is-done');
+      status.textContent = `${file.name} (${got.note}) was read on this device. Nothing was uploaded.`;
+    } catch (err) {
+      tray.classList.add('is-bad');
+      status.textContent = err.message;
+    } finally { tray.classList.remove('is-busy'); }
+  };
+  $('#file').addEventListener('change', (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) openFile(file); });
+  const veil = $('#veil');
+  const hasFile = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  let depth = 0;
+  addEventListener('dragenter', (e) => { if (!hasFile(e)) return; e.preventDefault(); depth += 1; veil.hidden = false; });
+  addEventListener('dragover', (e) => { if (hasFile(e)) e.preventDefault(); });
+  addEventListener('dragleave', (e) => { if (!hasFile(e)) return; depth = Math.max(0, depth - 1); if (!depth) veil.hidden = true; });
+  addEventListener('drop', (e) => {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    depth = 0; veil.hidden = true;
+    const file = e.dataTransfer.files?.[0];
+    if (file) { openFile(file); tray.scrollIntoView({ block: 'center', behavior: MOTION ? 'smooth' : 'auto' }); }
   });
+  $('#ask').addEventListener('input', drawOutbox);
+
+  // The step bar at the bottom shows where you are.
+  const rail = $('#rail');
+  const links = [...rail.querySelectorAll('a')];
+  const steps = links.map((a) => $(a.getAttribute('href')).closest('section'));
+  const where = () => {
+    const mid = innerHeight * 0.45;
+    let now = -1;
+    steps.forEach((sec, k) => { if (sec.getBoundingClientRect().top < mid) now = k; });
+    const past = steps[steps.length - 1].getBoundingClientRect().bottom < 80;
+    rail.classList.toggle('is-on', now >= 0 && !past);
+    links.forEach((a, k) => { a.classList.toggle('is-now', k === now); a.classList.toggle('is-done', k < now); });
+  };
+  addEventListener('scroll', where, { passive: true });
+  where();
 
   $('#extra-add').addEventListener('click', () => { if (hideWord($('#extra').value)) $('#extra').value = ''; });
   $('#extra').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#extra-add').click(); } });

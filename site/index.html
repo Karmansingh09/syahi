@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Syahi – black out your details before the AI reads your papers</title>
   <meta name="description" content="Paste a lab report, a bank complaint or an agreement. Syahi blacks out names, phone numbers, Aadhaar, PAN and bank details before you give it to an AI, then puts them back in the answer. It runs in your browser and nothing is uploaded.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#f5f2ea">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f5f2ea'/%3E%3Crect x='4' y='8' width='24' height='6' fill='%23111'/%3E%3Crect x='4' y='18' width='15' height='6' fill='%23111'/%3E%3Crect x='21' y='18' width='7' height='6' fill='%23ffe14d'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -61,12 +61,22 @@
         <div class="chips" id="samples" role="group" aria-label="Sample papers"></div>
       </div>
 
+      <div class="tray" id="tray">
+        <span class="tray-icon" aria-hidden="true"><i>PDF</i></span>
+        <div class="tray-text">
+          <p class="tray-big">Drop your document here</p>
+          <p class="tray-small">PDF, Word (.docx) or text file. It is read on this device and never uploaded.</p>
+          <p class="tray-status" id="file-status" role="status"></p>
+        </div>
+        <label class="btn btn-go file">Choose a file<input type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+      </div>
+
       <div class="desk desk-flow">
         <div class="sheet-wrap">
           <p class="sheet-title">What you have <button type="button" class="link" id="edit">Paste your own</button></p>
           <div class="sheet" id="source" tabindex="0" aria-label="Your paper, with personal details highlighted"></div>
           <textarea class="sheet sheet-edit" id="input" spellcheck="false" aria-label="Paste your paper here" placeholder="Paste a report, a letter or an agreement here." hidden></textarea>
-          <p class="sheet-foot"><label class="link file">Open a .txt file<input type="file" id="file" accept=".txt,text/plain"></label> <button type="button" class="link" id="done" hidden>Done, show the marks</button></p>
+          <p class="sheet-foot"><button type="button" class="link" id="done" hidden>Done, show the marks</button></p>
         </div>
         <div class="sheet-wrap">
           <p class="sheet-title">What the AI will see</p>
@@ -99,6 +109,10 @@
         <button type="button" class="btn" id="save">Download as .txt</button>
       </p>
       <p class="say" id="copy-status" role="status"></p>
+      <div class="outbox">
+        <p class="outbox-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><b>This is everything that leaves your device</b><span id="outbox-stat"></span></p>
+        <pre id="outbox" tabindex="0" aria-label="The exact message that will be copied"></pre>
+      </div>
       <p class="fine">Paste it into ChatGPT, Gemini, Claude or any other assistant. Syahi adds one line asking it to keep the placeholders as they are.</p>
 
       <details class="keys">
@@ -150,7 +164,7 @@
       </ul>
       <h3>Real and stand-in in this demo</h3>
       <ul class="facts pair">
-        <li><b>Real:</b> the detection, the check-digit maths, the blacking out and the putting back, the check of the answer's numbers and the password lock, all running in your browser, covered by automated tests.</li>
+        <li><b>Real:</b> reading PDF and Word files, the detection, the check-digit maths, the blacking out and the putting back, the check of the answer's numbers and the password lock, all running in your browser, covered by automated tests.</li>
         <li><b>Stand-in:</b> the three sample papers are about invented people, and the sample answers were written by us, one of them with a mistake put in on purpose. Syahi does not call any AI itself; you carry the safe copy to the AI of your choice.</li>
       </ul>
     </section>
@@ -160,7 +174,7 @@
       <ul class="facts">
         <li><b>It can miss a name.</b> Names are found from the words around them. A nickname in the middle of a sentence can slip through. That is why you see the copy first and can black out any word yourself.</li>
         <li><b>What is left can still point to you.</b> A rare illness, an employer or an exact date can identify a person even without a name. Read the safe copy with that in mind.</li>
-        <li><b>It reads text, not pictures.</b> Scanned reports and photos are not read. Paste the text or open a .txt file.</li>
+        <li><b>It reads text, not pictures.</b> It opens PDF, Word (.docx) and text files. A scanned PDF or a photo has no text in it, so Syahi cannot read it.</li>
         <li><b>It does not make advice correct.</b> An AI can still be wrong about your report. Ask a doctor, a lawyer or your bank before you act.</li>
         <li><b>The number check is narrow.</b> It tells you a number is not in your paper. It cannot tell you whether a sentence is true, and a number the AI added can be honest advice ("come back in 7 days").</li>
         <li><b>It is not the first.</b> Browser extensions such as Rescriber also swap details for placeholders. Syahi needs no install, knows Indian ID numbers by their check digits, and checks the answer against your paper.</li>
@@ -169,6 +183,11 @@
     </section>
     <div class="shout" aria-hidden="true"><div class="shout-run" id="shout"></div></div>
   </main>
+
+  <nav class="rail" id="rail" aria-label="Steps">
+    <a href="#s1"><b>1</b> Paper</a><a href="#s2"><b>2</b> Send</a><a href="#s3"><b>3</b> Answer</a>
+  </nav>
+  <div class="veil" id="veil" hidden><p><b>Drop it.</b> It stays on this device.</p></div>
 
   <footer class="foot"><p>Syahi · built for hack-mas 2026 · <a href="https://github.com/Karmansingh09/syahi">GitHub</a> · MIT · Every person and number in the samples is invented.</p></footer>
 

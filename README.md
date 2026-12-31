@@ -9,7 +9,7 @@ People paste lab reports, bank letters and agreements into AI chatbots, with the
 
 ## Try it in one minute
 
-1. Open the [live site](https://karmansingh09.github.io/syahi/). A sample blood report is loaded: **10 details stay with you, 0 reach the AI.**
+1. Open the [live site](https://karmansingh09.github.io/syahi/). A sample blood report is loaded: **10 details stay with you, 0 reach the AI.** Or drop your own PDF, Word (.docx) or text file on the page; it is read on your device.
 2. Left sheet: your paper, with each detail highlighted. Right sheet: the same paper with those places inked out as `[PERSON_1]`, `[PHONE_1]`, `[AADHAAR_1]`.
 3. Step 2: press **Copy question + safe copy** and paste it into any AI assistant.
 4. Step 3: paste the AI's answer (or press **Use a sample answer**). On the right you read it with the real names back.
@@ -19,6 +19,8 @@ Try the other samples, switch a group off, or black out any word yourself.
 Four colour themes (paper, night ink, blue ink, green ledger):
 
 ![Night ink theme](docs/night.png)
+
+![A PDF read on the device](docs/upload.png)
 
 ![Two sheets](docs/desk.png)
 ![A made-up result is caught](docs/caught.png)
@@ -32,6 +34,7 @@ Four colour themes (paper, night ink, blue ink, green ledger):
 | Names | Found from the words around them ("Patient Name:", "S/o", "Shri", "Dear", a sign-off), then hidden everywhere they recur. |
 | One person stays one person | The same value always gets the same placeholder. Another spelling of person 1 becomes `[PERSON_1_B]`, so the original text can be rebuilt exactly. A relative with the same surname is a different person. |
 | Putting it back | Placeholders in the AI's answer are replaced with the real values, even if the AI wrote `[Person 1]` or `PERSON_1`. Placeholders the AI invented are reported. |
+| Opens documents | Drop a PDF, a Word (.docx) file or a text file anywhere on the page. PDFs are read with a bundled copy of Mozilla's pdf.js, Word files with a small unzip written for this project. Nothing is uploaded. |
 | Checks the answer | Every number in the AI's answer is looked up in your paper. One that is not there (a test result the AI made up) is underlined in red. Try **Sample with a mistake**. |
 | Locked key | Save the key as a file encrypted with your password (AES-256-GCM, PBKDF2) and open it another day to restore an answer. |
 | A second look | After inking, Syahi scans the safe copy again from scratch and counts anything personal still readable. |
@@ -43,13 +46,14 @@ No server, no account, no storage, no build step. `site/` is plain HTML, CSS and
 
 - `site/lib/syahi.js`: `find`, `mask`, `restore`, `leaks`, and the three checksum functions. Plain text in, plain text out.
 - `site/lib/samples.js`: three invented papers whose ID numbers are generated with correct check digits.
+- `site/lib/files.js`: reads PDF, Word and text files on the device. `site/vendor/` holds pdf.js (Apache 2.0), loaded only when a PDF is opened.
 - `site/app.js`: the page. The list of real values lives in this tab's memory only.
 
-The page's content security policy forbids every network request except loading its own files (`default-src 'none'`, no `connect-src`), so the browser itself blocks the page from sending your text anywhere.
+The page's content security policy forbids every network request except loading its own files (`default-src 'none'`, no `connect-src`; the PDF reader runs under the same rule), so the browser itself blocks the page from sending your text anywhere.
 
 ```sh
 git clone https://github.com/Karmansingh09/syahi && cd syahi
-npm test        # 19 tests, no dependencies
+npm test        # 23 tests, no dependencies to install
 npm run serve   # http://localhost:4176
 ```
 
@@ -62,7 +66,7 @@ npm run serve   # http://localhost:4176
 
 - It can miss a name. Names are found from context, so a nickname in the middle of a sentence can slip through. You see the copy first and can black out any word.
 - What is left can still point to a person: a rare illness, an employer, an exact date.
-- It reads text, not scans or photos.
+- It opens PDF, Word and text files, but a scanned PDF or a photo has no text in it to read.
 - The number check is narrow: it says a number is not in your paper, not whether a sentence is true.
 - It does not make an AI's advice correct.
 - Nobody has audited it.
