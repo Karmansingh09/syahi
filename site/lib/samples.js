@@ -55,6 +55,16 @@ Questions to ask Dr. ${who(k, 'Rohan Kulkarni')}:
 - What should I change in food and exercise for the sugar values?
 
 This is general information, not medical advice. The clinic can reach the patient on ${tok(k, 'phone')}.`,
+    // The same answer with two results that are not in the report at all, the
+    // kind of mistake an AI makes. Syahi should mark both numbers.
+    wrong: (k) => `Here is what the report for ${who(k, 'Ananya Deshmukh')} shows.
+
+1. Haemoglobin is 9.8 (normal is 12 to 15), which is low.
+2. Liver enzymes are raised: ALT is 62 and AST is 58. This suggests the liver is under strain.
+3. TSH is 6.9, above the normal range.
+4. Vitamin B12 is 162, below normal.
+
+${who(k, 'Ananya')} should see Dr. ${who(k, 'Rohan Kulkarni')} about the liver results first.`,
   },
   {
     id: 'bank',

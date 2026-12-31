@@ -274,3 +274,33 @@ export function tally(keys) {
   for (const k of keys) out[k.group] = (out[k.group] || 0) + 1;
   return out;
 }
+
+// ───────────────────────────── checking the answer ───────────────
+// An AI can state a result that was never in your paper. Every number in the
+// answer is looked up in the paper; the ones that are not there are returned
+// so the page can mark them. "Not in your paper" is not the same as "wrong":
+// advice such as "within 7 days" is also a number the AI added.
+
+const numbersIn = (text) => {
+  const out = [];
+  const blank = String(text).replace(TOKEN_RE, (m) => ' '.repeat(m.length));
+  for (const m of blank.matchAll(/(?<![A-Za-z\d_])\d[\d,]*(?:\.\d+)?/g)) {
+    let raw = m[0].replace(/,+$/, '');
+    const value = String(Number(raw.replace(/,/g, '')));
+    out.push({ start: m.index, end: m.index + raw.length, raw, value });
+  }
+  return out;
+};
+
+/** Numbers in `answer` that do not appear anywhere in `paper`. */
+export function unsupportedNumbers(answer, paper) {
+  const have = new Set(numbersIn(paper).map((n) => n.value));
+  const text = String(answer);
+  return numbersIn(text).filter((n) => {
+    if (have.has(n.value)) return false;
+    // "1." or "2)" at the start of a line is a list marker, not a claim.
+    const lineStart = text.lastIndexOf('\n', n.start - 1) + 1;
+    if (!text.slice(lineStart, n.start).trim() && /^[.)]\s/.test(text.slice(n.end, n.end + 2))) return false;
+    return true;
+  });
+}

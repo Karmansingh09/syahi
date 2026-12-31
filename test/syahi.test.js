@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { find, mask, restore, leaks, tally, verhoeff, verhoeffDigit, luhn, gstinValid, gstinCheck } from '../site/lib/syahi.js';
+import { find, mask, restore, leaks, tally, unsupportedNumbers, verhoeff, verhoeffDigit, luhn, gstinValid, gstinCheck } from '../site/lib/syahi.js';
 import { SAMPLES } from '../site/lib/samples.js';
 
 const types = (text, opts) => find(text, opts).map((s) => `${s.type}:${s.value}`);
@@ -100,4 +100,19 @@ test('empty and plain text are handled', () => {
 test('a relative with the same surname is a different person', () => {
   const { safe } = mask('My name is Imran Shaikh, S/o Yusuf Shaikh. Imran will come.');
   assert.equal(safe, 'My name is [PERSON_1], S/o [PERSON_2]. [PERSON_1_B] will come.');
+});
+
+test('a result the AI made up is caught: the number is not in the paper', () => {
+  const lab = SAMPLES.find((s) => s.id === 'lab');
+  const { keys } = mask(lab.text);
+  const honest = restore(lab.answer(keys), keys).text;
+  assert.deepEqual(unsupportedNumbers(honest, lab.text).map((n) => n.raw), [], 'the honest answer uses only numbers from the report');
+  const invented = restore(lab.wrong(keys), keys).text;
+  assert.deepEqual(unsupportedNumbers(invented, lab.text).map((n) => n.raw), ['62', '58']);
+});
+
+test('number check: same value in another format passes, list markers and placeholders are ignored', () => {
+  const paper = 'Fee Rs 24,999 on 27/12/2026. Haemoglobin 12.0 g/dL. Phone 9820077341.';
+  const answer = '1. You paid 24999 rupees.\n2) Haemoglobin is 12.\n3. Call [PHONE_1] within 7 days, by 27/12/2026. T4 was not tested.';
+  assert.deepEqual(unsupportedNumbers(answer, paper).map((n) => n.raw), ['7']);
 });
